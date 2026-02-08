@@ -303,6 +303,49 @@ module.exports = function (Topics) {
 		plugins.hooks.fire('action:topic.move', hookData);
 	};
 
+	topicTools.resolve = async function (tid, uid) {
+		return await toggleResolve(tid, uid, true);
+	};
+
+	topicTools.unresolve = async function (tid, uid) {
+		return await toggleResolve(tid, uid, false);
+	};
+
+	async function toggleResolve(tid, uid, resolve) {
+		const topicData = await Topics.getTopicFields(tid, ['tid', 'uid', 'cid', 'resolved']);
+		if (!topicData || !topicData.cid) {
+			throw new Error('[[error:no-topic]]');
+		}
+		const isOwner = parseInt(topicData.uid, 10) === parseInt(uid, 10);
+		const isAdminOrMod = await privileges.categories.isAdminOrMod(topicData.cid, uid);
+		if (!isOwner && !isAdminOrMod) {
+			throw new Error('[[error:no-privileges]]');
+		}
+
+		const now = Date.now();
+		if (resolve) {
+			await Topics.setTopicFields(tid, { resolved: 1, resolvedBy: uid, resolvedAt: now });
+			await Promise.all([
+				db.sortedSetAdd('topics:resolved', now, tid),
+				db.sortedSetAdd(`cid:${topicData.cid}:tids:resolved`, now, tid),
+			]);
+		} else {
+			await Topics.setTopicFields(tid, { resolved: 0, resolvedBy: 0, resolvedAt: 0 });
+			await Promise.all([
+				db.sortedSetRemove('topics:resolved', tid),
+				db.sortedSetRemove(`cid:${topicData.cid}:tids:resolved`, tid),
+			]);
+		}
+
+		topicData.events = await Topics.events.log(tid, { type: resolve ? 'resolve' : 'unresolve', uid });
+		topicData.resolved = resolve ? 1 : 0;
+		topicData.resolvedBy = resolve ? uid : 0;
+		topicData.resolvedAt = resolve ? now : 0;
+
+		plugins.hooks.fire('action:topic.resolve', { topic: _.clone(topicData), uid: uid });
+		return topicData;
+	}
+
 	topicTools.share = async function (tid, uid, timestamp = Date.now()) {
 		const set = `uid:${uid}:shares`;
 		const shared = await db.isSortedSetMember(set, tid);

@@ -23,6 +23,14 @@ module.exports = function (Categories) {
 			topicsData = topicsData.filter(topic => topic && parseInt(topic.isAnswered, 10) === 1);
 		}
 
+		// Filter by resolution status when requested
+		const filter = data && data.query && data.query.filter;
+		if (filter === 'resolved') {
+			topicsData = topicsData.filter(topic => topic && parseInt(topic.resolved, 10) === 1);
+		} else if (filter === 'unresolved') {
+			topicsData = topicsData.filter(topic => topic && parseInt(topic.resolved, 10) !== 1);
+		}
+
 		if (!topicsData.length) {
 			return { topics: [], uid: data.uid };
 		}

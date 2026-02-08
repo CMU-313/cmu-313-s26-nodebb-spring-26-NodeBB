@@ -15,6 +15,7 @@ const intFields = [
 	'timestamp', 'upvotes', 'downvotes',
 	'lastposttime', 'deleterUid',
 	'isAnswered',
+	'resolved', 'resolvedBy', 'resolvedAt',
 ];
 
 module.exports = function (Topics) {
