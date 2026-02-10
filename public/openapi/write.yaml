@@ -146,6 +146,8 @@ paths:
     $ref: 'write/topics/tid/state.yaml'
   /topics/{tid}/lock:
     $ref: 'write/topics/tid/lock.yaml'
+  /topics/{tid}/resolve:
+    $ref: 'write/topics/tid/resolve.yaml'
   /topics/{tid}/pin:
     $ref: 'write/topics/tid/pin.yaml'
   /topics/{tid}/follow:
@@ -164,6 +166,8 @@ paths:
     $ref: 'write/topics/tid/events/eventId.yaml'
   /topics/{tid}/read:
     $ref: 'write/topics/tid/read.yaml'
+  /topics/{tid}/resolve:
+    $ref: 'write/topics/tid/resolve.yaml'
   /topics/{tid}/bump:
     $ref: 'write/topics/tid/bump.yaml'
   /topics/{tid}/move:
