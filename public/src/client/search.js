@@ -59,7 +59,9 @@ define('forum/search', [
 			}
 		});
 
+
 		fillOutForm();
+
 		updateTimeFilter();
 		updateReplyCountFilter();
 		updateSortFilter();
@@ -132,6 +134,8 @@ define('forum/search', [
 			searchData.sortBy = form.find('#post-sort-by').val();
 			searchData.sortDirection = form.find('#post-sort-direction').val();
 			searchData.showAs = form.find('#show-results-as').val();
+			// answered filter (checkbox) - send '1' when checked so server receives a truthy value
+			searchData.answered = form.find('#filter-answered').length && form.find('#filter-answered').is(':checked') ? '1' : undefined;
 		}
 
 		hooks.fire('action:search.getSearchDataFromDOM', {
@@ -207,6 +211,13 @@ define('forum/search', [
 				$('#post-sort-by').val(formData.sortBy || ajaxify.data.searchDefaultSortBy);
 			}
 			$('#post-sort-direction').val(formData.sortDirection || 'desc');
+
+			// restore answered checkbox state when present (support true/'true'/1)
+			if (formData.hasOwnProperty('answered') && !!formData.answered) {
+				$('#filter-answered').prop('checked', true);
+			} else {
+				$('#filter-answered').prop('checked', false);
+			}
 
 			hooks.fire('action:search.fillOutForm', {
 				form: formData,

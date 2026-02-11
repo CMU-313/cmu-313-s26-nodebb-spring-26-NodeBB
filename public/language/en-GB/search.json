@@ -107,4 +107,8 @@
 	"show-results-as-posts": "Show results as posts",
 	"see-more-results": "See more results (%1)",
 	"search-in-category": "Search in \"%1\""
+	,
+	"only-answered": "Show only answered",
+	"answered": "Answered",
+	"unanswered": "Unanswered"
 }

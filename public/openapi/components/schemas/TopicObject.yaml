@@ -109,6 +109,9 @@ TopicObject:
             sourceContent:
               type: string
               nullable: true
+            isAnonymous:
+              type: number
+              description: Whether the post was made anonymously (1 for anonymous, 0 otherwise)
             timestampISO:
               type: string
               description: An ISO 8601 formatted date string (complementing `timestamp`)
@@ -294,5 +297,33 @@ TopicObjectSlim:
         numThumbs:
           type: number
           description: The number of thumbnails associated with this topic
+        isAnswered:
+          type: number
+          description: Whether the topic has been answered by an instructor/admin/moderator
+        answeredBy:
+          type: string
+          nullable: true
+          description: Username of the user who answered
+        answeredByUid:
+          type: number
+          description: UID of the user who answered
+        answeredByRole:
+          type: string
+          nullable: true
+          description: Role of the answerer
+        answeredTimestamp:
+          type: number
+          description: UNIX timestamp of when the topic was marked as answered
+        isResolved:
+          type: number
+          description: Whether the topic has been marked as resolved (0 or 1)
+        resolvedAt:
+          type: number
+          nullable: true
+          description: UNIX timestamp of when the topic was resolved
+        resolvedBy:
+          type: string
+          nullable: true
+          description: JSON string containing uid and role of the resolver
       required:
         - tid
