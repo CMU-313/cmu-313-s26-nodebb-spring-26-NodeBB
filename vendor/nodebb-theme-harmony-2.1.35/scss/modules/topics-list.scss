@@ -1,40 +1,140 @@
-ul.topics-list, ul.categories-list {
-	li {
-		&.deleted {
-			.meta, .topic-thumbs { visibility: hidden!important; }
-			opacity: 0.65;
-		}
+ul.topics-list,
+ul.categories-list {
+  li {
+    &.deleted {
+      .meta,
+      .topic-thumbs {
+        visibility: hidden !important;
+      }
+      opacity: 0.65;
+    }
 
-		&.selected {
-			background-color: mix($body-bg, $body-color, 90%);
-			[component="topic/select"] {
-				color: $success!important;
-				visibility: visible;
-			}
-		}
-		p {
-			margin: 0 !important;
-		}
+    &.selected {
+      background-color: mix($body-bg, $body-color, 90%);
+      [component="topic/select"] {
+        color: $success !important;
+        visibility: visible;
+      }
+    }
+    p {
+      margin: 0 !important;
+    }
 
-		// all other skins use link-color for unread titles
-		&.unread .title {
-			color: $link-color!important;
-		}
+    // all other skins use link-color for unread titles
+    &.unread .title {
+      color: $link-color !important;
+    }
 
-		.ui-sortable-handle {
-			cursor: move;
-		}
+    .ui-sortable-handle {
+      cursor: move;
+    }
 
-		// if only one thumb don't display
-		[data-numthumbs="1"] { display: none; }
-	}
+    // if only one thumb don't display
+    [data-numthumbs="1"] {
+      display: none;
+    }
+  }
+}
+[component="category/topic"] {
+  position: relative;
+}
+[component="category/topic/endorsed-decor"] {
+  .triangle {
+    position: absolute;
+    height: 100%;
+    width: 100%;
+    transform: translate(50%, 50%) rotate(45deg);
+    background-color: hsl(110, 90, 40);
+  }
+  position: absolute;
+
+  right: 0;
+  bottom: 0;
+  height: 90px;
+  width: 90px;
+  overflow: hidden;
+
+  i {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    color: white;
+    font-size: 20px;
+  }
 }
 
 // on default skin use primary color for unread titles
 .skin-noskin {
-	ul.topics-list, ul.categories-list {
-		li.unread .title {
-			color: $primary!important;
-		}
-	}
+  ul.topics-list,
+  ul.categories-list {
+    li.unread .title {
+      color: $primary !important;
+    }
+  }
+}
+
+// Date group styles for grouped category view
+.date-group {
+    .date-group-header {
+        background-color: rgba(0, 0, 0, 0.03);
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        transition: background-color 0.15s ease;
+        cursor: pointer;
+
+        &:hover {
+            background-color: rgba(0, 0, 0, 0.06);
+        }
+
+        &:active {
+            background-color: rgba(0, 0, 0, 0.08);
+        }
+    }
+
+    .date-group-chevron {
+        transition: transform 0.25s ease;
+        font-size: 0.75rem;
+        width: 1rem;
+        text-align: center;
+
+        &.collapsed {
+            transform: rotate(-90deg);
+        }
+    }
+   // Smooth collapse animation
+    .collapse {
+        transition: height 0.3s ease;
+    }
+
+    .collapsing {
+        transition: height 0.3s ease;
+    }
+
+    // Ensure grouped topic lists maintain same styling as flat list
+    .date-group-topics {
+        margin-bottom: 0;
+
+        li {
+            &:last-child {
+                border-bottom: none !important;
+            }
+        }
+    }
+}
+
+// Dark mode support
+[data-bs-theme="dark"] {
+    .date-group {
+        .date-group-header {
+            background-color: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.06);
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.06);
+            }
+
+            &:active {
+                background-color: rgba(255, 255, 255, 0.08);
+            }
+        }
+    }
 }

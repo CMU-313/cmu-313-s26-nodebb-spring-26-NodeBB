@@ -1,5 +1,5 @@
 dump.rdb
-
+dump2.rdb
 dist/
 yarn.lock
 npm-debug.log
@@ -22,7 +22,7 @@ provision.sh
 feeds/recent.rss
 .eslintcache
 .svn
-
+/build
 logs/
 
 pidfile
@@ -78,3 +78,5 @@ test.sh
 dump.rdb
 .archiver_shadow/
 .snapshots/
+
+.env
