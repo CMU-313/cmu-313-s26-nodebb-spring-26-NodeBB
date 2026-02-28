@@ -196,6 +196,9 @@ TopicObject:
           description: "`pinExpiry` rendered as an ISO 8601 format"
         index:
           type: number
+        anonymous:
+          type: string
+          description: A true/false value representing whether the topic is anonymous
       required:
         - tid
 TopicObjectSlim:
@@ -257,6 +260,15 @@ TopicObjectSlim:
         pinExpiryISO:
           type: string
           description: "`pinExpiry` rendered as an ISO 8601 format"
+        isQuestion:
+          type: number
+          description: Whether or not this topic is a question (0 or 1)
+        answered:
+          type: number
+          description: Whether or not this topic has been answered (0 or 1)
+        notAnswered:
+          type: number
+          description: Whether or not this topic has been explicitly marked as not answered (0 or 1)
         upvotes:
           type: number
         downvotes:
@@ -294,5 +306,8 @@ TopicObjectSlim:
         numThumbs:
           type: number
           description: The number of thumbnails associated with this topic
+        anonymous:
+          type: string
+          description: A true/false value representing whether the post is anonymous
       required:
         - tid
