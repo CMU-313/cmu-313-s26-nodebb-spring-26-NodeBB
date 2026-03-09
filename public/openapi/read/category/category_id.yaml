@@ -119,6 +119,27 @@ get:
                       type: string
                   sortOptionLabel:
                     type: string
+                  resolvedFilter:
+                    type: boolean
+                    description: Whether the resolved filter is currently active
+                  resolvedFilterUrlAll:
+                    type: string
+                    description: URL query string for showing all topics
+                  resolvedFilterUrlResolved:
+                    type: string
+                    description: URL query string for showing only resolved topics
+                  showInstructorFilter:
+                    type: boolean
+                    description: Whether the instructor filter button is visible (true for TAs, professors, and admins)
+                  instructorFilter:
+                    type: boolean
+                    description: Whether the instructor filter is currently active
+                  instructorFilterUrlAll:
+                    type: string
+                    description: URL query string for showing all topics (instructor filter off)
+                  instructorFilterUrlInstructor:
+                    type: string
+                    description: URL query string for showing only instructor-addressed topics
                   handleFull:
                     type: string
                     description: |

@@ -122,6 +122,7 @@ get:
                         type: boolean
                       topics:delete:
                         type: boolean
+                    
                       posts:edit:
                         type: boolean
                       posts:history:
@@ -142,6 +143,8 @@ get:
                         type: boolean
                       editable:
                         type: boolean
+                      canResolve:
+                        type: boolean
                       deletable:
                         type: boolean
                       view_deleted:
@@ -157,6 +160,12 @@ get:
                       uid:
                         type: number
                         description: A user identifier
+                  isOwner:
+                    type: boolean
+                    description: Whether the requesting user is the topic author
+                  isInstructor:
+                    type: boolean
+                    description: Whether the requesting user is an admin, TA, or Professor
                   topicStaleDays:
                     type: number
                   reputation:disabled:

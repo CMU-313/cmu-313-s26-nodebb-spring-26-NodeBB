@@ -10,6 +10,7 @@ const categories = require('../categories');
 const meta = require('../meta');
 const activitypub = require('../activitypub');
 const utils = require('../utils');
+const roles = require('./roles');
 
 const User = module.exports;
 
@@ -197,6 +198,18 @@ User.isModeratorOfAnyCategory = async function (uid) {
 User.isAdministrator = async function (uid) {
 	return await privileges.users.isAdministrator(uid);
 };
+//SPRINT 1: check if a user is a student, ta, or professor
+User.isStudent = async function (uid) {
+	return await privileges.users.isStudent(uid);
+};
+
+User.isTA = async function (uid) {
+	return await privileges.users.isTA(uid);
+};
+
+User.isProfessor = async function (uid) {
+	return await privileges.users.isProfessor(uid);
+};
 
 User.isGlobalModerator = async function (uid) {
 	return await privileges.users.isGlobalModerator(uid);
@@ -289,6 +302,31 @@ User.addInterstitials = function (callback) {
 			User.interstitials.gdpr, // GDPR information collection/processing consent + email consent
 			User.interstitials.tou, // Forum Terms of Use
 		],
+	});
+
+	callback();
+};
+
+User.addRegistrationHooks = function (callback) {
+	plugins.hooks.register('core', {
+		hook: 'filter:user.addToApprovalQueue',
+		method: async ({ data, userData }) => {
+			if (userData && userData.role) {
+				data.role = roles.normalizeRole(userData.role);
+			}
+			return { data, userData };
+		},
+	});
+
+	plugins.hooks.register('core', {
+		hook: 'action:user.create',
+		method: async ({ user, data }) => {
+			if (data && data.role) {
+				const role = roles.normalizeRole(data.role);
+				await roles.assignRoleToUser(user.uid, role);
+				await User.setUserField(user.uid, 'role', role);
+			}
+		},
 	});
 
 	callback();
