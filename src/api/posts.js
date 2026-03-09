@@ -30,14 +30,21 @@ postsAPI.get = async function (caller, data) {
 	]);
 	const userPrivilege = userPrivileges[0];
 
-	if (!post || !userPrivilege.read || !userPrivilege['topics:read']) {
+	if (!post) {
+		return null;
+	}
+
+	const selfPost = caller.uid && caller.uid === parseInt(post.uid, 10);
+	// Post owners can always read their own posts, admins/mods can read everything
+	const canRead = selfPost || userPrivilege.isAdminOrMod ? true : (userPrivilege.read && userPrivilege['topics:read']);
+
+	if (!canRead) {
 		return null;
 	}
 
 	Object.assign(post, voted);
 	post.ip = userPrivilege.isAdminOrMod ? post.ip : undefined;
 
-	const selfPost = caller.uid && caller.uid === parseInt(post.uid, 10);
 	if (post.deleted && !(userPrivilege.isAdminOrMod || selfPost)) {
 		post.content = '[[topic:post-is-deleted]]';
 	}
@@ -56,9 +63,12 @@ postsAPI.getIndex = async (caller, { pid, sort }) => {
 };
 
 postsAPI.getSummary = async (caller, { pid }) => {
-	const tid = await posts.getPostField(pid, 'tid');
+	const [postPrivs, tid] = await Promise.all([
+		privileges.posts.get([pid], caller.uid),
+		posts.getPostField(pid, 'tid'),
+	]);
 	const topicPrivileges = await privileges.topics.get(tid, caller.uid);
-	if (!topicPrivileges.read || !topicPrivileges['topics:read']) {
+	if (!topicPrivileges.read || !topicPrivileges['topics:read'] || !postPrivs[0].read) {
 		return null;
 	}
 

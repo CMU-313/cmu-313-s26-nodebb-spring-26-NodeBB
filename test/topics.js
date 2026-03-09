@@ -93,6 +93,47 @@ describe('Topic\'s', () => {
 			assert.equal(data.tid, topic.tid);
 		});
 
+		describe('anonymous flag', () => {
+			function isTruthyAnonymous(value) {
+				return value === true || value === 1 || value === '1' || value === 'true';
+			}
+
+			it('should persist anonymous=true for new topics and their main posts', async () => {
+				const createdTopic = await apiTopics.create({ uid: adminUid }, {
+					title: 'Anonymous topic title',
+					content: 'Anonymous topic content',
+					cid: topic.categoryId,
+					anonymous: true,
+				});
+
+				assert.strictEqual(createdTopic.anonymous, true);
+
+				const storedTopicAnonymous = await topics.getTopicField(createdTopic.tid, 'anonymous');
+				assert.strictEqual(isTruthyAnonymous(storedTopicAnonymous), true);
+
+				const mainPid = await topics.getTopicField(createdTopic.tid, 'mainPid');
+				const storedPostAnonymous = await posts.getPostField(mainPid, 'anonymous');
+				assert.strictEqual(isTruthyAnonymous(storedPostAnonymous), true);
+			});
+
+			it('should default anonymous=false for new topics and their main posts', async () => {
+				const createdTopic = await apiTopics.create({ uid: adminUid }, {
+					title: 'Non-anonymous topic title',
+					content: 'Non-anonymous topic content',
+					cid: topic.categoryId,
+				});
+
+				assert.strictEqual(createdTopic.anonymous, false);
+
+				const storedTopicAnonymous = await topics.getTopicField(createdTopic.tid, 'anonymous');
+				assert.strictEqual(isTruthyAnonymous(storedTopicAnonymous), false);
+
+				const mainPid = await topics.getTopicField(createdTopic.tid, 'mainPid');
+				const storedPostAnonymous = await posts.getPostField(mainPid, 'anonymous');
+				assert.strictEqual(isTruthyAnonymous(storedPostAnonymous), false);
+			});
+		});
+
 		it('should fail to create new topic with invalid user id', (done) => {
 			topics.post({ uid: null, title: topic.title, content: topic.content, cid: topic.categoryId }, (err) => {
 				assert.equal(err.message, '[[error:no-privileges]]');
@@ -235,6 +276,191 @@ describe('Topic\'s', () => {
 			assert.strictEqual(replyResult.body.response.user.username, 'guest124');
 			assert.strictEqual(replyResult.body.response.user.displayname, 'guest124');
 			meta.config.allowGuestHandles = oldValue;
+		});
+	});
+
+	describe('topicType', () => {
+		it('should create a topic with topicType "question"', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Test Question Topic',
+				content: 'This is a question',
+				cid: categoryObj.cid,
+				topicType: 'question',
+			});
+
+			assert(result);
+			assert(result.topicData);
+			assert.strictEqual(result.topicData.topicType, 'question');
+
+			const topicData = await topics.getTopicData(result.topicData.tid);
+			assert.strictEqual(topicData.topicType, 'question');
+		});
+
+		it('should create a topic with topicType "note"', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Test Note Topic',
+				content: 'This is a note',
+				cid: categoryObj.cid,
+				topicType: 'note',
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicData.topicType, 'note');
+
+			const topicData = await topics.getTopicData(result.topicData.tid);
+			assert.strictEqual(topicData.topicType, 'note');
+		});
+
+		it('should default to "note" when topicType is not provided', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Topic Without Type',
+				content: 'No type specified',
+				cid: categoryObj.cid,
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicData.topicType, 'note');
+
+			const topicData = await topics.getTopicData(result.topicData.tid);
+			assert.strictEqual(topicData.topicType, 'note');
+		});
+
+		it('should default to "note" when topicType is invalid', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Topic With Invalid Type',
+				content: 'Invalid type',
+				cid: categoryObj.cid,
+				topicType: 'invalid-type',
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicData.topicType, 'note');
+
+			const topicData = await topics.getTopicData(result.topicData.tid);
+			assert.strictEqual(topicData.topicType, 'note');
+		});
+
+		it('should default to "note" when topicType is null', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Topic With Null Type',
+				content: 'Null type',
+				cid: categoryObj.cid,
+				topicType: null,
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicData.topicType, 'note');
+		});
+
+		it('should default to "note" when topicType is undefined', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Topic With Undefined Type',
+				content: 'Undefined type',
+				cid: categoryObj.cid,
+				topicType: undefined,
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicData.topicType, 'note');
+		});
+
+		it('should default to "note" when topicType is empty string', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Topic With Empty String Type',
+				content: 'Empty string type',
+				cid: categoryObj.cid,
+				topicType: '',
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicData.topicType, 'note');
+		});
+
+		it('should return topicType when fetching topic via getTopicFields', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Question for getTopicFields',
+				content: 'Test',
+				cid: categoryObj.cid,
+				topicType: 'question',
+			});
+
+			const topicFields = await topics.getTopicFields(result.topicData.tid, ['tid', 'title', 'topicType']);
+			assert.strictEqual(topicFields.topicType, 'question');
+		});
+
+		it('should return topicType when fetching multiple topics via getTopicsData', async () => {
+			const result1 = await topics.post({
+				uid: adminUid,
+				title: 'Question 1',
+				content: 'Test',
+				cid: categoryObj.cid,
+				topicType: 'question',
+			});
+
+			const result2 = await topics.post({
+				uid: adminUid,
+				title: 'Note 1',
+				content: 'Test',
+				cid: categoryObj.cid,
+				topicType: 'note',
+			});
+
+			const topicsData = await topics.getTopicsData([result1.topicData.tid, result2.topicData.tid]);
+			assert.strictEqual(topicsData[0].topicType, 'question');
+			assert.strictEqual(topicsData[1].topicType, 'note');
+		});
+
+		it('should return topicType via API get', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Question via API',
+				content: 'Test',
+				cid: categoryObj.cid,
+				topicType: 'question',
+			});
+
+			const data = await apiTopics.get({ uid: adminUid }, { tid: result.topicData.tid });
+			assert.strictEqual(data.topicType, 'question');
+		});
+
+		it('should create topic via API with topicType', async () => {
+			const result = await apiTopics.create({ uid: adminUid }, {
+				title: 'API Question Topic',
+				content: 'This is a question via API',
+				cid: categoryObj.cid,
+				topicType: 'question',
+			});
+
+			assert(result);
+			assert.strictEqual(result.topicType, 'question');
+
+			const topicData = await topics.getTopicData(result.tid);
+			assert.strictEqual(topicData.topicType, 'question');
+		});
+
+		it('should return topicType for legacy topics (backward compatibility)', async () => {
+			// Create a topic the old way (without topicType)
+			const result = await topics.post({
+				uid: adminUid,
+				title: 'Legacy Topic',
+				content: 'No type',
+				cid: categoryObj.cid,
+			});
+
+			// Manually remove topicType to simulate a legacy topic
+			await topics.setTopicFields(result.topicData.tid, { topicType: null });
+
+			// Fetch the topic - should get default 'note'
+			const topicData = await topics.getTopicData(result.topicData.tid);
+			assert.strictEqual(topicData.topicType, 'note');
 		});
 	});
 

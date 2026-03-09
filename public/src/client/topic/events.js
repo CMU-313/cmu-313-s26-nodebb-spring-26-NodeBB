@@ -29,6 +29,9 @@ define('forum/topic/events', [
 		'event:topic_pinned': threadTools.setPinnedState,
 		'event:topic_unpinned': threadTools.setPinnedState,
 
+		'event:topic_solved': threadTools.setSolvedState,
+		'event:topic_unsolved': threadTools.setSolvedState,
+
 		'event:topic_moved': onTopicMoved,
 
 		'event:post_edited': onPostEdited,
@@ -113,6 +116,20 @@ define('forum/topic/events', [
 
 		if (data.topic.rescheduled) {
 			return ajaxify.go('topic/' + data.topic.slug, null, true);
+		}
+
+		if (data.post.hasOwnProperty('modOnly')) {
+			const privateBadge = postContainer.find('[component="post/private-badge"]');
+			const hasPrivateBadge = privateBadge.length > 0;
+			
+			if (data.post.modOnly && !hasPrivateBadge) {
+				translator.translate('[[global:private]]', function (translated) {
+					const badgeHtml = `<span class="badge bg-warning text-dark ms-2" title="[[topic:post-is-mod-only]]"><i class="fa fa-lock"></i> ${translated}</span>`;
+					editorEl.after(badgeHtml);
+				});
+			} else if (!data.post.modOnly && hasPrivateBadge) {
+				privateBadge.remove();
+			}
 		}
 
 		if (topicTitle.length && data.topic.title && data.topic.renamed) {

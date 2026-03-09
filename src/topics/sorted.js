@@ -172,11 +172,10 @@ module.exports = function (Topics) {
 	}
 
 	async function sortTids(tids, params) {
-		if (params.term === 'alltime' && !params.cids && !params.tags.length && params.filter !== 'watched' && !params.floatPinned) {
-			return tids;
-		}
+		const isAlltime = params.term === 'alltime';
+		const case1 = params.cids || params.tags.length || params.filter === 'watched' || params.floatPinned;
 
-		if (params.sort === 'posts' && params.term !== 'alltime') {
+		if ((isAlltime && !(case1)) || (!isAlltime && !params.sort === 'posts')) {
 			return tids;
 		}
 
@@ -254,7 +253,7 @@ module.exports = function (Topics) {
 		}
 
 		tids = await privileges.topics.filterTids('topics:read', tids, uid);
-		let topicData = await Topics.getTopicsFields(tids, ['uid', 'tid', 'cid', 'tags']);
+		let topicData = await Topics.getTopicsFields(tids, ['uid', 'tid', 'cid', 'tags', 'solved']);
 		const topicCids = _.uniq(topicData.map(topic => topic.cid)).filter(Boolean);
 
 		async function getIgnoredCids() {
@@ -277,6 +276,7 @@ module.exports = function (Topics) {
 			t &&
 			t.cid &&
 			!isCidIgnored[t.cid] &&
+			!parseInt(t.solved, 10) &&
 			(cids || parseInt(t.cid, 10) !== -1) &&
 			(!cids || cids.includes(String(t.cid))) &&
 			(!tags.length || tags.every(tag => t.tags.find(topicTag => topicTag.value === tag)))

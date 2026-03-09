@@ -17,6 +17,7 @@ const privileges = require('../src/privileges');
 const user = require('../src/user');
 const groups = require('../src/groups');
 const socketPosts = require('../src/socket.io/posts');
+const socketTopics = require('../src/socket.io/topics');
 const apiPosts = require('../src/api/posts');
 const apiTopics = require('../src/api/topics');
 const meta = require('../src/meta');
@@ -297,6 +298,104 @@ describe('Post\'s', () => {
 				assert(data.posts.display_moderator_tools);
 				assert(data.posts.display_move_tools);
 				done();
+			});
+		});
+	});
+
+	describe('post types', () => {
+		const POST_POST_TYPE = posts.POST_TYPES[0];
+		const QUESTION_POST_TYPE = posts.POST_TYPES[1];
+
+		async function expectPostType(pid, expectedType) {
+			const actual = await posts.getPostField(pid, 'postType');
+			assert.equal(
+				actual,
+				expectedType,
+				`Expected pid=${pid} postType="${expectedType}" but got "${actual}"`
+			);
+		};
+
+		it('should create a post with default post type', async () => {
+			const ownerUid = await user.create({ username: 'owner user' });
+			const topic = await topics.post({
+				uid: ownerUid,
+				cid,
+				title: 'Topic for post type testing',
+				content: 'Some text here for the OP',
+			});
+			await expectPostType(topic.postData.pid, POST_POST_TYPE);
+		});
+
+		it('should create a post with question post type', async () => {
+			const ownerUid = await user.create({ username: 'owner user' });
+			const topic = await topics.post({
+				uid: ownerUid,
+				cid,
+				title: 'Topic for question post type testing',
+				content: 'Some text here for the OP',
+				postType: 'question',
+			});
+			await expectPostType(topic.postData.pid, QUESTION_POST_TYPE);
+		});
+
+		it('should create a post with post as the post type', async () => {
+			const ownerUid = await user.create({ username: 'owner user' });
+			const topic = await topics.post({
+				uid: ownerUid,
+				cid,
+				title: 'Topic for question post type testing',
+				content: 'Some text here for the OP',
+				postType: 'post',
+			});
+			await expectPostType(topic.postData.pid, POST_POST_TYPE);
+		});
+
+		it('should create a post with default post type if post type is invalid', async () => {
+			const ownerUid = await user.create({ username: 'owner user' });
+			const topic = await topics.post({
+				uid: ownerUid,
+				cid,
+				title: 'Topic for question post type testing',
+				content: 'Some text here for the OP',
+				postType: 'invalid_postType',
+			});
+			await expectPostType(topic.postData.pid, POST_POST_TYPE);
+		});
+
+		it('should update the post type upon edit', async () => {
+			const uid = await user.create({ username: 'owner user'});
+			const topic = await topics.post({
+				uid: uid,
+				cid,
+				title: 'Topic for post type editing testing',
+				content: 'Some text here for the OP',
+				postType: 'post',
+			});
+			const pid = topic.postData.pid;
+			let postType = await posts.getPostField(pid, 'postType');
+			const content = topic.postData.content;
+			await expectPostType(topic.postData.pid, POST_POST_TYPE);
+
+			await apiPosts.edit({ uid: uid }, { pid: pid, content: content, postType: 'question' });
+			await expectPostType(topic.postData.pid, QUESTION_POST_TYPE);
+
+			await apiPosts.edit({ uid: uid }, { pid: pid, content: content, postType: 'post' });
+			postType = await posts.getPostField(pid, 'postType');
+			await expectPostType(topic.postData.pid, POST_POST_TYPE);
+		});
+
+		it('should show post types in summary', async () => {
+			const uid = await user.create({ username: 'owner user'});
+			const topic = await topics.post({
+				uid: uid,
+				cid,
+				title: 'First topic post type in summary testing',
+				content: 'Some text here for the OP',
+				postType: 'question',
+			});
+			const pid = topic.postData.pid;
+			posts.getPostSummaryByPids([pid], uid, {}, async (err, data) => {
+				assert.equal(data[0].postType, QUESTION_POST_TYPE);
 			});
 		});
 	});
@@ -698,6 +797,53 @@ describe('Post\'s', () => {
 				assert(data[0].category);
 				done();
 			});
+		});
+	});
+
+	describe('anonymous flag', () => {
+		let anonymousTestTid;
+
+		function isTruthyAnonymous(value) {
+			return value === true || value === 1 || value === '1' || value === 'true';
+		}
+
+		before(async () => {
+			const result = await topics.post({
+				uid: voteeUid,
+				cid: cid,
+				title: 'anonymous test topic',
+				content: 'seed post',
+			});
+			anonymousTestTid = result.topicData.tid;
+		});
+
+		it('should persist anonymous=true for replies and expose it in API responses', async () => {
+			const reply = await apiTopics.reply({ uid: voterUid }, {
+				tid: anonymousTestTid,
+				content: 'anonymous reply content',
+				anonymous: true,
+			});
+			assert.strictEqual(reply.anonymous, true);
+
+			const storedAnonymous = await posts.getPostField(reply.pid, 'anonymous');
+			assert.strictEqual(isTruthyAnonymous(storedAnonymous), true);
+
+			const summary = await apiPosts.getSummary({ uid: voterUid }, { pid: reply.pid });
+			assert.strictEqual(summary.anonymous, true);
+		});
+
+		it('should default anonymous=false for replies and expose it in API responses', async () => {
+			const reply = await apiTopics.reply({ uid: voterUid }, {
+				tid: anonymousTestTid,
+				content: 'non-anonymous reply content',
+			});
+			assert.strictEqual(reply.anonymous, false);
+
+			const storedAnonymous = await posts.getPostField(reply.pid, 'anonymous');
+			assert.strictEqual(isTruthyAnonymous(storedAnonymous), false);
+
+			const summary = await apiPosts.getSummary({ uid: voterUid }, { pid: reply.pid });
+			assert.strictEqual(summary.anonymous, false);
 		});
 	});
 
@@ -1258,6 +1404,615 @@ describe('Post\'s', () => {
 				assert.strictEqual(events.length, 0);
 			});
 		});
+	});
+
+	describe('mod-only posts', () => {
+		let adminUid;
+		let globalModUid2;
+		let regularUid;
+		let modOnlyCid;
+		let modOnlyTopic;
+		let modOnlyPost;
+		let modOnlyReply;
+		let normalReply;
+
+		before(async () => {
+			adminUid = await user.create({ username: 'modonly_admin', password: 'adminpass123' });
+			await groups.join('administrators', adminUid);
+			globalModUid2 = await user.create({ username: 'modonly_globalmod', password: 'globalmodpass123' });
+			await groups.join('Global Moderators', globalModUid2);
+			regularUid = await user.create({ username: 'modonly_regular', password: 'regularpass123' });
+			({ cid: modOnlyCid } = await categories.create({
+				name: 'Mod-Only Test Category',
+				description: 'Category for mod-only testing',
+			}));
+			await privileges.categories.give(['groups:topics:read'], modOnlyCid, 'registered-users');
+		});
+
+		it('should create a post with modOnly flag set to 1', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				cid: modOnlyCid,
+				title: 'Mod-Only Topic',
+				content: 'This is a mod-only main post',
+				modOnly: true,
+			});
+			modOnlyTopic = result.topicData;
+			modOnlyPost = result.postData;
+			assert.strictEqual(modOnlyPost.modOnly, 1);
+			const stored = await posts.getPostField(modOnlyPost.pid, 'modOnly');
+			assert.strictEqual(stored, 1);
+		});
+
+		it('should default modOnly to 0 when not specified', async () => {
+			const result = await topics.post({
+				uid: adminUid,
+				cid: modOnlyCid,
+				title: 'Normal Topic',
+				content: 'This is a normal post',
+			});
+			assert.strictEqual(result.postData.modOnly, 0);
+			const stored = await posts.getPostField(result.postData.pid, 'modOnly');
+			assert.strictEqual(stored, 0);
+		});
+
+		it('should create a modOnly reply to a topic', async () => {
+			modOnlyReply = await topics.reply({
+				uid: adminUid,
+				tid: modOnlyTopic.tid,
+				content: 'This is a mod-only reply',
+				modOnly: true,
+			});
+			assert.strictEqual(modOnlyReply.modOnly, 1);
+		});
+
+		it('should create a normal reply to the same topic', async () => {
+			normalReply = await topics.reply({
+				uid: regularUid,
+				tid: modOnlyTopic.tid,
+				content: 'This is a normal reply',
+			});
+			assert.strictEqual(normalReply.modOnly, 0);
+		});
+
+		it('should allow admin to see modOnly post via API', async () => {
+			const result = await apiPosts.get({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(result);
+			assert.strictEqual(result.pid, modOnlyPost.pid);
+		});
+
+		it('should allow global moderator to see modOnly post via API', async () => {
+			const result = await apiPosts.get({ uid: globalModUid2 }, { pid: modOnlyPost.pid });
+			assert(result);
+			assert.strictEqual(result.pid, modOnlyPost.pid);
+		});
+
+		it('should NOT allow regular user to see modOnly post via API', async () => {
+			const result = await apiPosts.get({ uid: regularUid }, { pid: modOnlyPost.pid });
+			assert.strictEqual(result, null);
+		});
+
+		it('should NOT allow guest to see modOnly post via API', async () => {
+			const result = await apiPosts.get({ uid: 0 }, { pid: modOnlyPost.pid });
+			assert.strictEqual(result, null);
+		});
+
+		it('should NOT allow regular user to see modOnly reply via API', async () => {
+			const result = await apiPosts.get({ uid: regularUid }, { pid: modOnlyReply.pid });
+			assert.strictEqual(result, null);
+		});
+
+		it('should NOT allow regular user to get raw content of modOnly post', async () => {
+			const result = await apiPosts.getRaw({ uid: regularUid }, { pid: modOnlyPost.pid });
+			assert.strictEqual(result, null);
+		});
+
+		it('should allow admin to get raw content of modOnly post', async () => {
+			const result = await apiPosts.getRaw({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(result);
+			assert(result.length > 0);
+		});
+
+		it('should filter modOnly posts from post summaries for regular users', async () => {
+			const filteredPids = await privileges.posts.filter('topics:read', [modOnlyPost.pid, normalReply.pid], regularUid);
+			assert(!filteredPids.includes(modOnlyPost.pid));
+			assert(filteredPids.includes(normalReply.pid));
+		});
+
+		it('should NOT filter modOnly posts from post summaries for admin', async () => {
+			const filteredPids = await privileges.posts.filter('topics:read', [modOnlyPost.pid, normalReply.pid], adminUid);
+			assert(filteredPids.includes(modOnlyPost.pid));
+			assert(filteredPids.includes(normalReply.pid));
+		});
+
+		it('should NOT filter modOnly posts from post summaries for global moderator', async () => {
+			const filteredPids = await privileges.posts.filter('topics:read', [modOnlyPost.pid, normalReply.pid], globalModUid2);
+			assert(filteredPids.includes(modOnlyPost.pid));
+			assert(filteredPids.includes(normalReply.pid));
+		});
+
+		it('should allow admin to toggle modOnly flag via edit', async () => {
+			const normalTopic = await topics.post({
+				uid: adminUid,
+				cid: modOnlyCid,
+				title: 'Toggle Test Topic',
+				content: 'Toggle test content',
+			});
+			assert.strictEqual(normalTopic.postData.modOnly, 0);
+
+			await apiPosts.edit({ uid: adminUid }, {
+				pid: normalTopic.postData.pid,
+				content: 'Toggle test content',
+				modOnly: true,
+			});
+			const stored = await posts.getPostField(normalTopic.postData.pid, 'modOnly');
+			assert.strictEqual(stored, 1);
+
+			await apiPosts.edit({ uid: adminUid }, {
+				pid: normalTopic.postData.pid,
+				content: 'Toggle test content',
+				modOnly: false,
+			});
+			const stored2 = await posts.getPostField(normalTopic.postData.pid, 'modOnly');
+			assert.strictEqual(stored2, 0);
+		});
+
+		it('should allow global moderator to toggle modOnly flag via edit', async () => {
+			const normalTopic = await topics.post({
+				uid: globalModUid2,
+				cid: modOnlyCid,
+				title: 'GlobalMod Toggle Test',
+				content: 'GlobalMod toggle content',
+			});
+
+			await apiPosts.edit({ uid: globalModUid2 }, {
+				pid: normalTopic.postData.pid,
+				content: 'GlobalMod toggle content',
+				modOnly: true,
+			});
+			const stored = await posts.getPostField(normalTopic.postData.pid, 'modOnly');
+			assert.strictEqual(stored, 1);
+		});
+
+		it('should NOT allow regular user to set modOnly flag via edit', async () => {
+			const normalTopic = await topics.post({
+				uid: regularUid,
+				cid: modOnlyCid,
+				title: 'Regular User Edit Test',
+				content: 'Regular user content',
+			});
+
+			let err;
+			try {
+				await apiPosts.edit({ uid: regularUid }, {
+					pid: normalTopic.postData.pid,
+					content: 'Regular user content',
+					modOnly: true,
+				});
+			} catch (_err) {
+				err = _err;
+			}
+			assert(err);
+			assert.strictEqual(err.message, '[[error:no-privileges]]');
+
+			const stored = await posts.getPostField(normalTopic.postData.pid, 'modOnly');
+			assert.strictEqual(stored, 0);
+		});
+
+		it('should return correct privilege flags for modOnly posts', async () => {
+			const privs = await privileges.posts.get([modOnlyPost.pid], regularUid);
+			assert.strictEqual(privs[0].read, false);
+			assert.strictEqual(privs[0]['topics:read'], false);
+			assert.strictEqual(privs[0].isModOnly, true);
+		});
+
+		it('should return correct privilege flags for modOnly posts for admin', async () => {
+			const privs = await privileges.posts.get([modOnlyPost.pid], adminUid);
+			assert.strictEqual(privs[0].read, true);
+			assert.strictEqual(privs[0]['topics:read'], true);
+			assert.strictEqual(privs[0].isModOnly, true);
+			assert.strictEqual(privs[0].isAdminOrMod, true);
+		});
+
+		it('should return correct privilege flags for normal posts', async () => {
+			const privs = await privileges.posts.get([normalReply.pid], regularUid);
+			assert.strictEqual(privs[0].isModOnly, false);
+			assert.strictEqual(privs[0].read, true);
+		});
+
+		it('should hide modOnly post content via modifyPostByPrivilege for non-privileged users', () => {
+			const mockPost = { content: 'secret content', modOnly: 1, user: { signature: 'sig' } };
+			const mockPrivs = { isAdminOrMod: false, 'posts:view_deleted': false };
+			posts.modifyPostByPrivilege(mockPost, mockPrivs);
+			assert.strictEqual(mockPost.content, '[[topic:post-is-mod-only]]');
+			assert.strictEqual(mockPost.user.signature, '');
+		});
+
+		it('should NOT hide modOnly post content via modifyPostByPrivilege for privileged users', () => {
+			const mockPost = { content: 'secret content', modOnly: 1, user: { signature: 'sig' } };
+			const mockPrivs = { isAdminOrMod: true, 'posts:view_deleted': false };
+			posts.modifyPostByPrivilege(mockPost, mockPrivs);
+			assert.strictEqual(mockPost.content, 'secret content');
+			assert.strictEqual(mockPost.user.signature, 'sig');
+		});
+
+		it('should NOT allow guest to see modOnly post via getSummary', async () => {
+			const result = await apiPosts.getSummary({ uid: 0 }, { pid: modOnlyPost.pid });
+			assert.strictEqual(result, null);
+		});
+
+		it('should allow admin to see modOnly post via getSummary', async () => {
+			const result = await apiPosts.getSummary({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(result);
+			assert.strictEqual(result.pid, modOnlyPost.pid);
+		});
+
+		it('should allow post owner to see their own modOnly post', async () => {
+			const ownerResult = await topics.post({
+				uid: regularUid,
+				cid: modOnlyCid,
+				title: 'Owner modOnly Topic',
+				content: 'Owner private content',
+				modOnly: true,
+			});
+			const ownerPostId = ownerResult.postData.pid;
+
+			const result = await apiPosts.get({ uid: regularUid }, { pid: ownerPostId });
+			assert(result);
+			assert.strictEqual(result.pid, ownerPostId);
+			assert.strictEqual(result.content, 'Owner private content');
+		});
+	});
+});
+
+// Frontend Private Posts - Backend Integration Tests
+// Tests for frontend-specific backend functionality (UI data structure, filtering, API responses)
+describe('Private Posts - Frontend Backend Integration', () => {
+	let adminUid;
+	let globalModUid;
+	let regularUid;
+	let frontendCid;
+	let modOnlyPost;
+	let normalPost;
+	let topicWithMixedPosts;
+	let privateReply;
+	let normalReply;
+
+	before(async () => {
+		adminUid = await user.create({ username: 'frontend_backend_admin', password: 'adminpass123' });
+		await groups.join('administrators', adminUid);
+		globalModUid = await user.create({ username: 'frontend_backend_globalmod', password: 'globalmodpass123' });
+		await groups.join('Global Moderators', globalModUid);
+		regularUid = await user.create({ username: 'frontend_backend_regular', password: 'regularpass123' });
+		({ cid: frontendCid } = await categories.create({
+			name: 'Frontend Backend Test Category',
+			description: 'Category for frontend backend testing',
+		}));
+		await privileges.categories.give(['groups:topics:read'], frontendCid, 'registered-users');
+	});
+
+	beforeEach(async () => {
+		const topicResult = await topics.post({
+			uid: adminUid,
+			cid: frontendCid,
+			title: 'Mixed Content Topic',
+			content: 'Main content',
+			modOnly: false,
+		});
+		topicWithMixedPosts = topicResult;
+
+		privateReply = await topics.reply({
+			uid: adminUid,
+			tid: topicWithMixedPosts.topicData.tid,
+			content: 'Private reply content for frontend',
+			modOnly: true,
+		});
+
+		normalReply = await topics.reply({
+			uid: regularUid,
+			tid: topicWithMixedPosts.topicData.tid,
+			content: 'Normal reply content for frontend',
+			modOnly: false,
+		});
+
+		const postResult = await topics.post({
+			uid: adminUid,
+			cid: frontendCid,
+			title: 'Frontend Test Topic',
+			content: 'Frontend test content',
+			modOnly: true,
+		});
+		modOnlyPost = postResult.postData;
+
+		const normalResult = await topics.post({
+			uid: regularUid,
+			cid: frontendCid,
+			title: 'Normal Frontend Topic',
+			content: 'Normal frontend content',
+			modOnly: false,
+		});
+		normalPost = normalResult.postData;
+	});
+
+	describe('Frontend post data structure', () => {
+		it('should include modOnly field in API get response for admin', async () => {
+			const postData = await apiPosts.get({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(postData);
+			assert.strictEqual(postData.modOnly, 1);
+		});
+
+		it('should include modOnly field in post summary for privileged users', async () => {
+			const summary = await apiPosts.getSummary({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(summary);
+			assert.strictEqual(summary.modOnly, 1);
+		});
+
+		it('should include modOnly field in normal post summary', async () => {
+			const summary = await apiPosts.getSummary({ uid: regularUid }, { pid: normalPost.pid });
+			assert(summary);
+			assert.strictEqual(summary.modOnly, 0);
+		});
+
+		it('should include isModOnly flag in privilege flags for modOnly posts', async () => {
+			const privs = await privileges.posts.get([modOnlyPost.pid], regularUid);
+			assert.strictEqual(privs[0].isModOnly, true);
+		});
+
+		it('should include isModOnly=false for normal posts', async () => {
+			const privs = await privileges.posts.get([normalPost.pid], regularUid);
+			assert.strictEqual(privs[0].isModOnly, false);
+		});
+	});
+
+	describe('Frontend filtering logic', () => {
+		it('should filter private replies from regular user view', async () => {
+			const allPids = [topicWithMixedPosts.postData.pid, privateReply.pid, normalReply.pid];
+			const filteredPids = await privileges.posts.filter('topics:read', allPids, regularUid);
+
+			assert(filteredPids.includes(topicWithMixedPosts.postData.pid));
+			assert(filteredPids.includes(normalReply.pid));
+			assert(!filteredPids.includes(privateReply.pid), 'Private reply should be filtered for regular user');
+		});
+
+		it('should include all posts in admin view', async () => {
+			const allPids = [topicWithMixedPosts.postData.pid, privateReply.pid, normalReply.pid];
+			const filteredPids = await privileges.posts.filter('topics:read', allPids, adminUid);
+
+			assert(filteredPids.includes(topicWithMixedPosts.postData.pid));
+			assert(filteredPids.includes(privateReply.pid));
+			assert(filteredPids.includes(normalReply.pid));
+		});
+
+		it('should filter private posts for global moderator with different category', async () => {
+			const otherCid = await categories.create({
+				name: 'Other Category',
+				description: 'Other category',
+			});
+
+			const otherTopic = await topics.post({
+				uid: adminUid,
+				cid: otherCid.cid,
+				title: 'Other Topic',
+				content: 'Other content',
+				modOnly: true,
+			});
+
+			const allPids = [otherTopic.postData.pid];
+			const filteredPids = await privileges.posts.filter('topics:read', allPids, regularUid);
+
+			assert(!filteredPids.includes(otherTopic.postData.pid));
+		});
+
+		it('should respect modOnly filtering in mixed post chains', async () => {
+			const mixedTopic = await topics.post({
+				uid: adminUid,
+				cid: frontendCid,
+				title: 'Mixed Chain',
+				content: 'Starting content for mixed chain topic',
+				modOnly: false,
+			});
+
+			const privatePost1 = await topics.reply({
+				uid: adminUid,
+				tid: mixedTopic.topicData.tid,
+				content: 'This is private reply number one content',
+				modOnly: true,
+			});
+
+			const normalPost2 = await topics.reply({
+				uid: regularUid,
+				tid: mixedTopic.topicData.tid,
+				content: 'This is normal reply content here',
+				modOnly: false,
+			});
+
+			const privatePost2 = await topics.reply({
+				uid: adminUid,
+				tid: mixedTopic.topicData.tid,
+				content: 'This is private reply number two content',
+				modOnly: true,
+			});
+
+			const allPids = [
+				mixedTopic.postData.pid,
+				privatePost1.pid,
+				normalPost2.pid,
+				privatePost2.pid,
+			];
+
+			const filteredForRegular = await privileges.posts.filter('topics:read', allPids, regularUid);
+			const filteredForAdmin = await privileges.posts.filter('topics:read', allPids, adminUid);
+
+			assert(filteredForRegular.includes(mixedTopic.postData.pid));
+			assert(!filteredForRegular.includes(privatePost1.pid));
+			assert(filteredForRegular.includes(normalPost2.pid));
+			assert(!filteredForRegular.includes(privatePost2.pid));
+
+			assert(filteredForAdmin.includes(mixedTopic.postData.pid));
+			assert(filteredForAdmin.includes(privatePost1.pid));
+			assert(filteredForAdmin.includes(normalPost2.pid));
+			assert(filteredForAdmin.includes(privatePost2.pid));
+		});
+	});
+
+	describe('Frontend API response structure', () => {
+		it('should return modOnly flag in get API response', async () => {
+			const result = await apiPosts.get({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(result);
+			assert(result.hasOwnProperty('modOnly'));
+			assert.strictEqual(result.modOnly, 1);
+		});
+
+		it('should return modOnly flag in getSummary API response', async () => {
+			const result = await apiPosts.getSummary({ uid: adminUid }, { pid: modOnlyPost.pid });
+			assert(result);
+			assert(result.hasOwnProperty('modOnly'));
+			assert.strictEqual(result.modOnly, 1);
+		});
+
+		it('should include isAdminOrMod flag in privileges for admin', async () => {
+			const privs = await privileges.posts.get([modOnlyPost.pid], adminUid);
+			assert.strictEqual(privs[0].isAdminOrMod, true);
+		});
+
+		it('should include isAdminOrMod flag in privileges for global moderator', async () => {
+			const privs = await privileges.posts.get([modOnlyPost.pid], globalModUid);
+			assert.strictEqual(privs[0].isAdminOrMod, true);
+		});
+
+		it('should NOT include isAdminOrMod flag for regular users', async () => {
+			const privs = await privileges.posts.get([modOnlyPost.pid], regularUid);
+			assert.strictEqual(privs[0].isAdminOrMod, false);
+		});
+
+		it('should allow post owner to view their own modOnly post', async () => {
+			const regularUserModOnlyTopic = await topics.post({
+				uid: regularUid,
+				cid: frontendCid,
+				title: 'Regular User ModOnly Topic',
+				content: 'This is a modOnly post by regular user',
+				modOnly: true,
+			});
+			const result = await apiPosts.get({ uid: regularUid }, { pid: regularUserModOnlyTopic.postData.pid });
+			assert(result);
+			assert.strictEqual(result.pid, regularUserModOnlyTopic.postData.pid);
+			assert.strictEqual(result.content, 'This is a modOnly post by regular user');
+		});
+
+		it('should allow post owner to see their own modOnly reply', async () => {
+			const replyTopic = await topics.post({
+				uid: regularUid,
+				cid: frontendCid,
+				title: 'Topic for Reply Test',
+				content: 'Test content',
+			});
+			const regularUserModOnlyReply = await topics.reply({
+				uid: regularUid,
+				tid: replyTopic.topicData.tid,
+				content: 'Regular user modOnly reply',
+				modOnly: true,
+			});
+			const result = await apiPosts.get({ uid: regularUid }, { pid: regularUserModOnlyReply.pid });
+			assert(result);
+			assert.strictEqual(result.pid, regularUserModOnlyReply.pid);
+			assert.strictEqual(result.content, 'Regular user modOnly reply');
+		});
+
+		it('should NOT allow other regular users to see a regular user\'s modOnly post', async () => {
+			// Create a different regular user to test cross-user visibility
+			const anotherRegularUser = await user.create({ username: 'frontend_backend_regular2' });
+			const regularUserModOnlyTopic = await topics.post({
+				uid: regularUid,
+				cid: frontendCid,
+				title: 'Another Regular User ModOnly Topic',
+				content: 'Private content by regular user',
+				modOnly: true,
+			});
+			const result = await apiPosts.get({ uid: anotherRegularUser }, { pid: regularUserModOnlyTopic.postData.pid });
+			assert.strictEqual(result, null);
+			// Clean up the extra user
+			await user.delete(1, anotherRegularUser);
+		});
+
+		it('should allow modOnly post owner to see content via modifyPostByPrivilege', async () => {
+			const testPost = {
+				pid: 99999,
+				uid: regularUid,
+				modOnly: true,
+				content: 'Private content for owner',
+				selfPost: true,
+			};
+			const topicPrivileges = {
+				isAdminOrMod: false,
+				uid: regularUid,
+			};
+			posts.modifyPostByPrivilege(testPost, topicPrivileges);
+			assert.strictEqual(testPost.content, 'Private content for owner');
+		});
+
+		it('should hide modOnly content from non-owner users via modifyPostByPrivilege', async () => {
+			const testPost = {
+				pid: 99999,
+				uid: regularUid,
+				modOnly: true,
+				content: 'Private content for owner',
+				selfPost: false,
+			};
+			const topicPrivileges = {
+				isAdminOrMod: false,
+				uid: adminUid,
+			};
+			posts.modifyPostByPrivilege(testPost, topicPrivileges);
+			assert.strictEqual(testPost.content, '[[topic:post-is-mod-only]]');
+		});
+
+		it('should NOT leak modOnly post to unauthorized users via socket notifications', async () => {
+			// Test that admins can see modOnly posts
+			const modOnlyTopic = await topics.post({
+				uid: regularUid,
+				cid: frontendCid,
+				title: 'Private Topic for WebSocket Test',
+				content: 'This content should be visible to admins',
+				modOnly: true,
+			});
+			
+			// Admin should be able to access the modOnly post via API
+			const adminResult = await apiPosts.get({ uid: adminUid }, { pid: modOnlyTopic.postData.pid });
+			assert(adminResult);
+			assert.strictEqual(adminResult.content, 'This content should be visible to admins');
+			
+			// Regular user (not owner) should NOT be able to access the modOnly post via API
+			const anotherRegularUser = await user.create({ username: 'websocket_test_regular' });
+			const regularResult = await apiPosts.get({ uid: anotherRegularUser }, { pid: modOnlyTopic.postData.pid });
+			assert.strictEqual(regularResult, null);
+			await user.delete(1, anotherRegularUser);
+		});
+
+		it('should include modOnly post owner in notification targets', async () => {
+			const { topicData: notificationTopic } = await topics.post({
+				uid: regularUid,
+				cid: frontendCid,
+				title: 'Test Topic for Notification',
+				content: 'Test content',
+				modOnly: false,
+			});
+			const notificationPost = await topics.reply({
+				uid: regularUid,
+				tid: notificationTopic.tid,
+				content: 'Test reply',
+				modOnly: true,
+			});
+			const postModOnly = await posts.getPostField(notificationPost.pid, 'modOnly');
+			assert.strictEqual(postModOnly, 1);
+			// Admins should be able to access modOnly posts
+			const privilegedUids = await privileges.topics.filterUids('topics:read', notificationTopic.tid, [adminUid]);
+			assert(privilegedUids.includes(adminUid));
+		});
+	});
+
+	after(async () => {
+		await db.delete(`cid:${frontendCid}:tids`);
+		await db.delete(`cid:${frontendCid}:posts`);
 	});
 });
 

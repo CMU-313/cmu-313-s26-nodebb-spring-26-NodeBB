@@ -28,6 +28,9 @@ PostObject:
       type: number
     deleted:
       type: boolean
+    anonymous:
+      type: boolean
+      description: Whether this post was created with anonymous mode enabled.
     upvotes:
       type: number
     downvotes:
@@ -155,6 +158,13 @@ PostObject:
       type: boolean
     replies:
       type: number
+    postType:
+      type: string
+      description: The type of post
+      enum: [post, question]
+    modOnly:
+      type: number
+      description: Whether this post is only visible to admins and global moderators (0 or 1)
 PostDataObject:
   description: The output as returned from `Posts.getPostsData`
   allOf:
@@ -195,6 +205,16 @@ PostDataObject:
           type: string
         index:
           type: number
+        anonymous:
+          type: boolean
+          description: Whether this topic was created with anonymous mode enabled
+        postType:
+          type: string
+          description: The type of post
+          enum: [post, question]
+        modOnly:
+          type: number
+          description: Whether this post is only visible to admins and global moderators (0 or 1)
         user:
           type: object
           properties:

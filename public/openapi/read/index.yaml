@@ -150,6 +150,16 @@ get:
                                   timestampISO:
                                     type: string
                                     description: An ISO 8601 formatted date string (complementing `timestamp`)
+                                  anonymous:
+                                    type: boolean
+                                    description: Whether this topic was created with anonymous mode enabled
+                                  postType:
+                                    type: string
+                                    description: The type of post
+                                    enum: [post, question]
+                                  modOnly:
+                                    type: number
+                                    description: Whether this post is only visible to admins and global moderators (0 or 1)
                                   user:
                                     type: object
                                     properties:

@@ -7,13 +7,13 @@ const categories = require('../categories');
 const utils = require('../utils');
 const translator = require('../translator');
 const plugins = require('../plugins');
-
+const Topics = require('./index');
 const intFields = [
 	'tid', 'cid', 'uid', 'mainPid', 'postcount',
 	'viewcount', 'postercount', 'followercount',
 	'deleted', 'locked', 'pinned', 'pinExpiry',
 	'timestamp', 'upvotes', 'downvotes',
-	'lastposttime', 'deleterUid',
+	'lastposttime', 'deleterUid', 'solved',
 ];
 
 module.exports = function (Topics) {
@@ -124,6 +124,12 @@ function modifyTopic(topic, fields) {
 		topic.votes = topic.upvotes - topic.downvotes;
 	}
 
+	const shouldCheckTopicType = fields.includes('topicType') || !fields.length;
+	const isTopicTypeMissing = typeof topic.topicType === 'undefined' || topic.topicType === null;
+	if (shouldCheckTopicType && isTopicTypeMissing) {
+		topic.topicType = Topics.DEFAULT_TOPIC_TYPE;
+	}
+
 	if (fields.includes('teaserPid') || !fields.length) {
 		topic.teaserPid = topic.teaserPid || null;
 	}
@@ -146,6 +152,15 @@ function modifyTopic(topic, fields) {
 			topic.thumbs = topic.thumbs ? JSON.parse(String(topic.thumbs || '[]')) : [];
 		} catch (e) {
 			topic.thumbs = [];
+		}
+	}
+
+	const shouldAttachAnonymous = !fields.length || fields.includes('anonymous');
+	if (shouldAttachAnonymous) {
+		if (topic.hasOwnProperty('anonymous')) {
+			topic.anonymous = topic.anonymous === true || topic.anonymous === 1 || topic.anonymous === '1' || topic.anonymous === 'true';
+		} else {
+			topic.anonymous = false;
 		}
 	}
 }

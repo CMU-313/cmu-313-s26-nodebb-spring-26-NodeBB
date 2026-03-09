@@ -29,6 +29,17 @@ require('./uploads')(Posts);
 
 Posts.attachments = require('./attachments');
 
+Posts.POST_TYPES = ['post', 'question'];
+Posts.DEFAULT_POST_TYPE = 'post';
+
+Posts.normalizePostType = function (value) {
+	return Posts.POST_TYPES.includes(value) ? value : Posts.DEFAULT_POST_TYPE;
+};
+
+Posts.isValidPostType = function (value) {
+	return Posts.POST_TYPES.includes(value);
+};
+
 Posts.exists = async function (pids) {
 	return await db.exists(
 		Array.isArray(pids) ? pids.map(pid => `post:${pid}`) : `post:${pids}`
@@ -98,6 +109,12 @@ Posts.getPostIndices = async function (posts, uid) {
 Posts.modifyPostByPrivilege = function (post, privileges) {
 	if (post && post.deleted && !(post.selfPost || privileges['posts:view_deleted'])) {
 		post.content = '[[topic:post-is-deleted]]';
+		if (post.user) {
+			post.user.signature = '';
+		}
+	}
+	if (post && post.modOnly && !privileges.isAdminOrMod && !post.selfPost) {
+		post.content = '[[topic:post-is-mod-only]]';
 		if (post.user) {
 			post.user.signature = '';
 		}
