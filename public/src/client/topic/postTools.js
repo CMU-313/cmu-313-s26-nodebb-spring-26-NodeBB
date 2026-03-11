@@ -12,7 +12,8 @@ define('forum/topic/postTools', [
 	'alerts',
 	'hooks',
 	'helpers',
-], function (share, navigator, components, translator, votes, api, bootbox, alerts, hooks, helpers) {
+	'utils',
+], function (share, navigator, components, translator, votes, api, bootbox, alerts, hooks, helpers, utils) {
 	const PostTools = {};
 
 	let staleReplyAnyway = false;
@@ -29,6 +30,10 @@ define('forum/topic/postTools', [
 		votes.addVoteHandler();
 
 		PostTools.updatePostCount(ajaxify.data.postcount);
+		PostTools.setAcceptedAnswerState({
+			tid: tid,
+			acceptedPid: ajaxify.data.acceptedPid,
+		});
 	};
 
 	function renderMenu() {
@@ -98,6 +103,30 @@ define('forum/topic/postTools', [
 		navigator.setCount(postCount);
 	};
 
+	PostTools.setAcceptedAnswerState = function (data) {
+		const threadEl = components.get('topic');
+		if (!data || String(data.tid) !== threadEl.attr('data-tid')) {
+			return;
+		}
+
+		const acceptedPid = parseInt(data.acceptedPid, 10) || 0;
+		ajaxify.data.acceptedPid = acceptedPid;
+
+		threadEl.find('[component="post"]').each(function () {
+			const postEl = $(this);
+			const pid = postEl.attr('data-pid');
+			const isAcceptedAnswer = acceptedPid > 0 && String(pid) === String(acceptedPid);
+
+			postEl.toggleClass('accepted-answer', isAcceptedAnswer);
+			postEl.find('[component="post/accepted-answer-badge"]').toggleClass('hidden', !isAcceptedAnswer);
+
+			const acceptEl = postEl.find('[component="post/accept-answer-quick"]');
+			const unacceptEl = postEl.find('[component="post/unaccept-answer-quick"]');
+			acceptEl.toggleClass('hidden', isAcceptedAnswer);
+			unacceptEl.toggleClass('hidden', !isAcceptedAnswer);
+		});
+	};
+
 	function addPostHandlers(tid) {
 		const postContainer = components.get('topic');
 
@@ -128,10 +157,69 @@ define('forum/topic/postTools', [
 		postContainer.on('click', '[component="post/bookmark"]', function () {
 			return bookmarkPost($(this), getData($(this), 'data-pid'));
 		});
+		postContainer.on('click', '[component="post/add-to-folder"]', async function (e) {
+			e.preventDefault();
+		
+			const pid = getData($(this), 'data-pid');
+		
+			socket.emit('user.foldersList', async function (err, folders) {
+				if (err) return alerts.error(err);
+		
+				if (!folders || !folders.length) {
+					return bootbox.prompt('Folder name', function (name) {
+						if (!name) return;
+						socket.emit('user.foldersCreate', { name }, function (err2, created) {
+							if (err2) return alerts.error(err2);
+							socket.emit('user.foldersAdd', { folderId: created.id, pid }, function (err3) {
+								if (err3) return alerts.error(err3);
+								alerts.success('Added to folder');
+							});
+						});
+					});
+				}
+		
+				const html = await app.parseAndTranslate('modals/add-to-folder', { folders });
+		
+				const modal = bootbox.dialog({
+					title: 'Add to folder',
+					message: html,
+					backdrop: true,
+					closeButton: true,
+					onEscape: true,
+				});
+		
+				modal.on('click', '[data-action="cancel"]', function () {
+					modal.modal('hide');
+				});
+		
+				modal.on('click', '[data-action="add"]', function () {
+					const folderId = modal.find('input.folder-radio:checked').val();
+					if (!folderId) return;
+		
+					socket.emit('user.foldersAdd', { folderId, pid }, function (err4) {
+						if (err4) return alerts.error(err4);
+						modal.modal('hide');
+						alerts.success('Added to folder');
+					});
+				});
+			});
+		});
+		
+		
+
+		postContainer.on('click', '[component="post/accept-answer-quick"]', function () {
+			const pid = getData($(this), 'data-pid');
+			return toggleAcceptedAnswer(pid, true);
+		});
+
+		postContainer.on('click', '[component="post/unaccept-answer-quick"]', function () {
+			return toggleAcceptedAnswer(null, false);
+		});
 
 		postContainer.on('click', '[component="post/upvote"]', function () {
 			return votes.toggleVote($(this), '.upvoted', 1);
 		});
+
 
 		postContainer.on('click', '[component="post/downvote"]', function () {
 			return votes.toggleVote($(this), '.downvoted', -1);
@@ -385,6 +473,17 @@ define('forum/topic/postTools', [
 		return false;
 	}
 
+	function toggleAcceptedAnswer(pid, accept) {
+		const tid = ajaxify.data.tid;
+		const method = accept ? 'put' : 'del';
+		const path = accept ?
+			`/topics/${encodeURIComponent(tid)}/answer/${encodeURIComponent(pid)}` :
+			`/topics/${encodeURIComponent(tid)}/answer`;
+
+		api[method](path).catch(alerts.error);
+		return false;
+	}
+
 	function getData(button, data) {
 		return button.parents('[data-pid]').attr(data);
 	}
@@ -501,7 +600,8 @@ define('forum/topic/postTools', [
 		warning.modal();
 	}
 
-	const selectionChangeFn = utils.debounce(selectionChange, 250);
+	const selectionChangeFn = (utils && utils.debounce) ? utils.debounce(selectionChange, 250) : function () {};
+
 
 	function handleSelectionTooltip() {
 		if (!ajaxify.data.privileges['topics:reply']) {
