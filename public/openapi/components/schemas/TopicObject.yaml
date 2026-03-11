@@ -112,6 +112,16 @@ TopicObject:
             timestampISO:
               type: string
               description: An ISO 8601 formatted date string (complementing `timestamp`)
+            anonymous:
+              type: boolean
+              description: Whether this topic was created with anonymous mode enableds
+            postType:
+              type: string
+              description: The type of post
+              enum: [post, question]
+            modOnly:
+              type: number
+              description: Whether this post is only visible to admins and global moderators (0 or 1)
             user:
               type: object
               properties:
@@ -241,6 +251,9 @@ TopicObjectSlim:
           type: number
           description: Whether or not this particular topic is pinned to the top of the
             category
+        solved:
+          type: number
+          description: Whether or not this topic has been marked as solved (0 or 1)
         timestamp:
           type: number
         timestampISO:
@@ -263,11 +276,18 @@ TopicObjectSlim:
           type: number
         votes:
           type: number
+        anonymous:
+          type: boolean
+          description: Whether this topic was created with anonymous mode enabled
         teaserPid:
           oneOf:
             - type: number
             - type: string
           nullable: true
+        topicType:
+          type: string
+          enum: [note, question]
+          description: The type of topic. Set on creation. Cannot be changed later.
         thumbs:
           type: array
           items:

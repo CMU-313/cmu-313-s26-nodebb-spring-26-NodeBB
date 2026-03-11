@@ -48,6 +48,13 @@ post:
               example: This is a test reply
             toPid:
               type: number
+            anonymous:
+              type: boolean
+              description: Whether to create this reply in anonymous mode.
+            modOnly:
+              type: boolean
+              description: If true, this reply will only be visible to admins and global moderators. Only privileged users can set this flag.
+              example: false
           required:
             - content
   responses:

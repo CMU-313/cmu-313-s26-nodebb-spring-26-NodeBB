@@ -38,6 +38,14 @@ module.exports = function (Posts) {
 		const oldContent = postData.sourceContent || postData.content; // for diffing purposes
 		const editPostData = getEditPostData(data, topicData, postData);
 
+		if (data.hasOwnProperty('modOnly')) {
+			const isAdminOrGlobalMod = await user.isAdminOrGlobalMod(data.uid);
+			if (!isAdminOrGlobalMod) {
+				throw new Error('[[error:no-privileges]]');
+			}
+			editPostData.modOnly = data.modOnly ? 1 : 0;
+		}
+
 		if (data.handle) {
 			editPostData.handle = data.handle;
 		}
@@ -218,6 +226,10 @@ module.exports = function (Posts) {
 			// For main posts, use timestamp coming from user (otherwise, it is ignored)
 			editPostData.edited = data.timestamp;
 			editPostData.timestamp = data.timestamp;
+		}
+
+		if (Posts.isValidPostType(data.postType)) {
+			editPostData.postType = Posts.normalizePostType(data.postType);
 		}
 
 		return editPostData;

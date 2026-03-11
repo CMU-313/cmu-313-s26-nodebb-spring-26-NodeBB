@@ -3,11 +3,12 @@
 const db = require('../database');
 const plugins = require('../plugins');
 const utils = require('../utils');
+const Posts = require('./index');
 
 const intFields = [
 	'uid', 'pid', 'tid', 'deleted', 'timestamp',
 	'upvotes', 'downvotes', 'deleterUid', 'edited',
-	'replies', 'bookmarks', 'announces',
+	'replies', 'bookmarks', 'announces', 'modOnly',
 ];
 
 module.exports = function (Posts) {
@@ -77,6 +78,29 @@ function modifyPost(post, fields) {
 			} catch (err) {
 				post.uploads = [];
 			}
+		}
+
+		if (typeof post.postType === 'undefined' || post.postType === null) {
+			post.postType = Posts.DEFAULT_POST_TYPE;
+		}
+
+		if (post.hasOwnProperty('anonymous')) {
+			post.anonymous = post.anonymous === true || post.anonymous === 1 || post.anonymous === '1' || post.anonymous === 'true';
+		} else {
+			post.anonymous = false;
+		}
+		
+		if (typeof post.modOnly === 'undefined' || post.modOnly === null) {
+			post.modOnly = 0;
+		}
+
+		if (post.hasOwnProperty('anonymous')) {
+			post.anonymous = post.anonymous === true || post.anonymous === 1 || post.anonymous === '1' || post.anonymous === 'true';
+		} else {
+			post.anonymous = false;
+		}
+		if (typeof post.modOnly === 'undefined' || post.modOnly === null) {
+			post.modOnly = 0;
 		}
 	}
 }
