@@ -12,14 +12,21 @@ const Crossposts = module.exports;
 
 Crossposts.get = async function (tid) {
 	const crosspostIds = await db.getSortedSetMembers(`tid:${tid}:crossposts`);
-	let crossposts = await db.getObjects(crosspostIds.map(id => `crosspost:${id}`));
+	let crossposts = await db.getObjects(
+		crosspostIds.map((id) => `crosspost:${id}`),
+	);
 	const cids = crossposts.reduce((cids, crossposts) => {
 		cids.add(crossposts.cid);
 		return cids;
 	}, new Set());
-	let categoriesData = await categories.getCategoriesFields(
-		Array.from(cids), ['cid', 'name', 'icon', 'bgColor', 'color', 'slug']
-	);
+	let categoriesData = await categories.getCategoriesFields(Array.from(cids), [
+		'cid',
+		'name',
+		'icon',
+		'bgColor',
+		'color',
+		'slug',
+	]);
 	categoriesData = categoriesData.reduce((map, category) => {
 		map.set(parseInt(category.cid, 10), category);
 		return map;
@@ -27,8 +34,12 @@ Crossposts.get = async function (tid) {
 	crossposts = crossposts.map((crosspost, idx) => {
 		crosspost.id = crosspostIds[idx];
 		crosspost.category = categoriesData.get(parseInt(crosspost.cid, 10));
-		crosspost.uid = utils.isNumber(crosspost.uid) ? parseInt(crosspost.uid) : crosspost.uid;
-		crosspost.cid = utils.isNumber(crosspost.cid) ? parseInt(crosspost.cid) : crosspost.cid;
+		crosspost.uid = utils.isNumber(crosspost.uid)
+			? parseInt(crosspost.uid)
+			: crosspost.uid;
+		crosspost.cid = utils.isNumber(crosspost.cid)
+			? parseInt(crosspost.cid)
+			: crosspost.cid;
 
 		return crosspost;
 	});
@@ -55,7 +66,7 @@ Crossposts.add = async function (tid, cid, uid) {
 	}
 
 	const crossposts = await Crossposts.get(tid);
-	const crosspostedCids = crossposts.map(crosspost => String(crosspost.cid));
+	const crosspostedCids = crossposts.map((crosspost) => String(crosspost.cid));
 	const now = Date.now();
 	const crosspostId = utils.generateUUID();
 	if (!crosspostedCids.includes(String(cid))) {
@@ -80,14 +91,25 @@ Crossposts.add = async function (tid, cid, uid) {
 		];
 		const scores = await db.sortedSetsScore(zsets, tid);
 		const bulkAdd = zsets.map((zset, idx) => {
-			return [zset.replace(`cid:${topicData.cid}`, `cid:${cid}`), scores[idx], tid];
+			return [
+				zset.replace(`cid:${topicData.cid}`, `cid:${cid}`),
+				scores[idx],
+				tid,
+			];
 		});
 		await Promise.all([
 			db.sortedSetAddBulk(bulkAdd),
 			db.sortedSetAdd(`cid:${cid}:pids`, pidTimestamps, pids),
-			db.setObject(`crosspost:${crosspostId}`, { uid, tid, cid, timestamp: now }),
+			db.setObject(`crosspost:${crosspostId}`, {
+				uid,
+				tid,
+				cid,
+				timestamp: now,
+			}),
 			db.sortedSetAdd(`tid:${tid}:crossposts`, now, crosspostId),
-			uid > 0 ? db.sortedSetAdd(`uid:${uid}:crossposts`, now, crosspostId) : false,
+			uid > 0
+				? db.sortedSetAdd(`uid:${uid}:crossposts`, now, crosspostId)
+				: false,
 		]);
 		await categories.onTopicsMoved([cid]);
 	} else {
@@ -101,13 +123,19 @@ Crossposts.remove = async function (tid, cid, uid) {
 	let crossposts = await Crossposts.get(tid);
 	const isPrivileged = await user.isAdminOrGlobalMod(uid);
 	const isMod = await user.isModerator(uid, cid);
-	const crosspostId = crossposts.reduce((id, { id: _id, cid: _cid, uid: _uid }) => {
-		if (String(cid) === String(_cid) && (isPrivileged || isMod || String(uid) === String(_uid))) {
-			id = _id;
-		}
+	const crosspostId = crossposts.reduce(
+		(id, { id: _id, cid: _cid, uid: _uid }) => {
+			if (
+				String(cid) === String(_cid) &&
+				(isPrivileged || isMod || String(uid) === String(_uid))
+			) {
+				id = _id;
+			}
 
-		return id;
-	}, null);
+			return id;
+		},
+		null,
+	);
 	if (!crosspostId) {
 		throw new Error('[[error:invalid-data]]');
 	}
@@ -125,7 +153,7 @@ Crossposts.remove = async function (tid, cid, uid) {
 		`cid:${cid}:tids:posts`,
 		`cid:${cid}:tids:views`,
 	];
-	bulkRemove = bulkRemove.map(zset => [zset, tid]);
+	bulkRemove = bulkRemove.map((zset) => [zset, tid]);
 
 	await Promise.all([
 		db.sortedSetRemoveBulk(bulkRemove),
@@ -142,10 +170,14 @@ Crossposts.remove = async function (tid, cid, uid) {
 
 Crossposts.removeAll = async function (tid) {
 	const crosspostIds = await db.getSortedSetMembers(`tid:${tid}:crossposts`);
-	const crossposts = await db.getObjects(crosspostIds.map(id => `crosspost:${id}`));
-	await Promise.all(crossposts.map(async ({ tid, cid, uid }) => {
-		return Crossposts.remove(tid, cid, uid);
-	}));
+	const crossposts = await db.getObjects(
+		crosspostIds.map((id) => `crosspost:${id}`),
+	);
+	await Promise.all(
+		crossposts.map(async ({ tid, cid, uid }) => {
+			return Crossposts.remove(tid, cid, uid);
+		}),
+	);
 
 	return [];
 };

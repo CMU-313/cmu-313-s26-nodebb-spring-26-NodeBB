@@ -1,6 +1,6 @@
 get:
   tags:
-     - topics
+    - topics
   summary: get topic crossposts
   description: This operation retrieves a list of crossposts for the requested topic
   parameters:

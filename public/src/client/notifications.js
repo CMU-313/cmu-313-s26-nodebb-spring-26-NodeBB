@@ -1,7 +1,9 @@
 'use strict';
 
-
-define('forum/notifications', ['components', 'notifications'], function (components, notifications) {
+define('forum/notifications', ['components', 'notifications'], function (
+	components,
+	notifications,
+) {
 	const Notifications = {};
 
 	Notifications.init = function () {
@@ -13,9 +15,12 @@ define('forum/notifications', ['components', 'notifications'], function (compone
 		notifications.handleUnreadButton(listEl);
 
 		components.get('notifications/mark_all').on('click', function () {
-			notifications.markAllRead(ajaxify.data.selectedFilter.filter, function () {
-				components.get('notifications/item').removeClass('unread');
-			});
+			notifications.markAllRead(
+				ajaxify.data.selectedFilter.filter,
+				function () {
+					components.get('notifications/item').removeClass('unread');
+				},
+			);
 		});
 	};
 

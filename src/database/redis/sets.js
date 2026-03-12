@@ -25,7 +25,7 @@ module.exports = function (module) {
 		}
 		const batch = module.client.batch();
 		keys.forEach((k) => {
-			value.forEach(v => batch.sAdd(String(k), String(v)));
+			value.forEach((v) => batch.sAdd(String(k), String(v)));
 		});
 		await helpers.execBatch(batch);
 	};
@@ -52,13 +52,13 @@ module.exports = function (module) {
 		}
 
 		const batch = module.client.batch();
-		key.forEach(k => batch.sRem(String(k), value.map(String)));
+		key.forEach((k) => batch.sRem(String(k), value.map(String)));
 		await helpers.execBatch(batch);
 	};
 
 	module.setsRemove = async function (keys, value) {
 		const batch = module.client.batch();
-		keys.forEach(k => batch.sRem(String(k), String(value)));
+		keys.forEach((k) => batch.sRem(String(k), String(value)));
 		await helpers.execBatch(batch);
 	};
 
@@ -69,14 +69,14 @@ module.exports = function (module) {
 
 	module.isSetMembers = async function (key, values) {
 		const batch = module.client.batch();
-		values.forEach(v => batch.sIsMember(String(key), String(v)));
+		values.forEach((v) => batch.sIsMember(String(key), String(v)));
 		const results = await helpers.execBatch(batch);
 		return results ? helpers.resultsToBool(results) : null;
 	};
 
 	module.isMemberOfSets = async function (sets, value) {
 		const batch = module.client.batch();
-		sets.forEach(s => batch.sIsMember(String(s), String(value)));
+		sets.forEach((s) => batch.sIsMember(String(s), String(value)));
 		const results = await helpers.execBatch(batch);
 		return results ? helpers.resultsToBool(results) : null;
 	};
@@ -87,7 +87,7 @@ module.exports = function (module) {
 
 	module.getSetsMembers = async function (keys) {
 		const batch = module.client.batch();
-		keys.forEach(k => batch.sMembers(String(k)));
+		keys.forEach((k) => batch.sMembers(String(k)));
 		return await helpers.execBatch(batch);
 	};
 
@@ -97,7 +97,7 @@ module.exports = function (module) {
 
 	module.setsCount = async function (keys) {
 		const batch = module.client.batch();
-		keys.forEach(k => batch.sCard(String(k)));
+		keys.forEach((k) => batch.sCard(String(k)));
 		return await helpers.execBatch(batch);
 	};
 

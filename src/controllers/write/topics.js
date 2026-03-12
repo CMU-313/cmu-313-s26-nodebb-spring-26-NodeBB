@@ -36,7 +36,10 @@ Topics.create = async (req, res) => {
 Topics.reply = async (req, res) => {
 	const id = await lockPosting(req, '[[error:already-posting]]');
 	try {
-		const payload = await api.topics.reply(req, { ...req.body, tid: req.params.tid });
+		const payload = await api.topics.reply(req, {
+			...req.body,
+			tid: req.params.tid,
+		});
 		helpers.formatApiResponse(200, res, payload);
 	} finally {
 		await db.deleteObjectField('locks', id);
@@ -130,12 +133,19 @@ Topics.deleteTags = async (req, res) => {
 Topics.getThumbs = async (req, res) => {
 	let { thumbsOnly } = req.query;
 	thumbsOnly = thumbsOnly ? !!parseInt(thumbsOnly, 10) : false;
-	helpers.formatApiResponse(200, res, await api.topics.getThumbs(req, { ...req.params, thumbsOnly }));
+	helpers.formatApiResponse(
+		200,
+		res,
+		await api.topics.getThumbs(req, { ...req.params, thumbsOnly }),
+	);
 };
 
 Topics.addThumb = async (req, res) => {
 	// todo: move controller logic to src/api/topics.js
-	await api.topics._checkThumbPrivileges({ tid: req.params.tid, uid: req.user.uid });
+	await api.topics._checkThumbPrivileges({
+		tid: req.params.tid,
+		uid: req.user.uid,
+	});
 
 	const files = await uploadsController.uploadThumb(req, res); // response is handled here
 
@@ -150,7 +160,6 @@ Topics.addThumb = async (req, res) => {
 		}
 	}
 };
-
 
 Topics.deleteThumb = async (req, res) => {
 	if (!req.body.path.startsWith('http')) {
@@ -230,7 +239,11 @@ Topics.crosspost = async (req, res) => {
 
 Topics.uncrosspost = async (req, res) => {
 	const { cid } = req.body;
-	const crossposts = await topics.crossposts.remove(req.params.tid, cid, req.uid);
+	const crossposts = await topics.crossposts.remove(
+		req.params.tid,
+		cid,
+		req.uid,
+	);
 	await activitypub.out.undo.announce('uid', req.uid, req.params.tid);
 
 	helpers.formatApiResponse(200, res, { crossposts });

@@ -1,8 +1,10 @@
 'use strict';
 
-
 define('forum/topic/move', [
-	'categorySelector', 'alerts', 'hooks', 'api',
+	'categorySelector',
+	'alerts',
+	'hooks',
+	'api',
 ], function (categorySelector, alerts, hooks, api) {
 	const Move = {};
 	let modal;
@@ -50,14 +52,23 @@ define('forum/topic/move', [
 	function onCommitClicked() {
 		const commitEl = modal.find('#move_thread_commit');
 
-		if (!commitEl.prop('disabled') && selectedCategory && selectedCategory.cid) {
+		if (
+			!commitEl.prop('disabled') &&
+			selectedCategory &&
+			selectedCategory.cid
+		) {
 			commitEl.prop('disabled', true);
 			closeMoveModal();
-			let message = '[[topic:topic-move-success, ' + selectedCategory.name + ']]';
+			let message =
+				'[[topic:topic-move-success, ' + selectedCategory.name + ']]';
 			if (Move.tids && Move.tids.length > 1) {
-				message = '[[topic:topic-move-multiple-success, ' + selectedCategory.name + ']]';
+				message =
+					'[[topic:topic-move-multiple-success, ' +
+					selectedCategory.name +
+					']]';
 			} else if (!Move.tids) {
-				message = '[[topic:topic-move-all-success, ' + selectedCategory.name + ']]';
+				message =
+					'[[topic:topic-move-all-success, ' + selectedCategory.name + ']]';
 			}
 			const data = {
 				tids: Move.tids ? Move.tids.slice() : null,
@@ -91,11 +102,14 @@ define('forum/topic/move', [
 
 		if (data.tids) {
 			data.tids.forEach((tid) => {
-				api.put(`/topics/${tid}/move`, { cid: data.cid }).then(() => {
-					if (typeof data.onComplete === 'function') {
-						data.onComplete();
-					}
-				}).catch(alerts.error);
+				api
+					.put(`/topics/${tid}/move`, { cid: data.cid })
+					.then(() => {
+						if (typeof data.onComplete === 'function') {
+							data.onComplete();
+						}
+					})
+					.catch(alerts.error);
 			});
 		} else {
 			socket.emit('topics.moveAll', data, function (err) {
@@ -108,7 +122,6 @@ define('forum/topic/move', [
 				}
 			});
 		}
-
 	}
 
 	function closeMoveModal() {

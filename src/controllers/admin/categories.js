@@ -38,7 +38,9 @@ categoriesController.get = async function (req, res, next) {
 		customClasses: [],
 	});
 	data.category.name = translator.escape(String(data.category.name));
-	data.category.description = translator.escape(String(data.category.description));
+	data.category.description = translator.escape(
+		String(data.category.description),
+	);
 
 	res.render('admin/manage/category', {
 		category: data.category,
@@ -50,9 +52,15 @@ categoriesController.get = async function (req, res, next) {
 
 categoriesController.getAll = async function (req, res) {
 	const rootCid = parseInt(req.query.cid, 10) || 0;
-	const rootChildren = await categories.getAllCidsFromSet(`cid:${rootCid}:children`);
+	const rootChildren = await categories.getAllCidsFromSet(
+		`cid:${rootCid}:children`,
+	);
 	async function getRootAndChildren() {
-		const childCids = _.flatten(await Promise.all(rootChildren.map(cid => categories.getChildrenCids(cid))));
+		const childCids = _.flatten(
+			await Promise.all(
+				rootChildren.map((cid) => categories.getChildrenCids(cid)),
+			),
+		);
 		return [rootCid].concat(rootChildren.concat(childCids));
 	}
 
@@ -61,16 +69,31 @@ categoriesController.getAll = async function (req, res) {
 
 	let rootParent = 0;
 	if (rootCid) {
-		rootParent = await categories.getCategoryField(rootCid, 'parentCid') || 0;
+		rootParent = (await categories.getCategoryField(rootCid, 'parentCid')) || 0;
 	}
 
 	const fields = [
-		'cid', 'name', 'nickname', 'icon', 'parentCid', 'disabled', 'link',
-		'order', 'color', 'bgColor', 'backgroundImage', 'imageClass',
-		'subCategoriesPerPage', 'description', 'descriptionParsed',
+		'cid',
+		'name',
+		'nickname',
+		'icon',
+		'parentCid',
+		'disabled',
+		'link',
+		'order',
+		'color',
+		'bgColor',
+		'backgroundImage',
+		'imageClass',
+		'subCategoriesPerPage',
+		'description',
+		'descriptionParsed',
 	];
 	let categoriesData = await categories.getCategoriesFields(cids, fields);
-	({ categories: categoriesData } = await plugins.hooks.fire('filter:admin.categories.get', { categories: categoriesData, fields: fields }));
+	({ categories: categoriesData } = await plugins.hooks.fire(
+		'filter:admin.categories.get',
+		{ categories: categoriesData, fields: fields },
+	));
 
 	categoriesData = categoriesData.map((category) => {
 		category.isLocal = utils.isNumber(category.cid);
@@ -80,18 +103,26 @@ categoriesController.getAll = async function (req, res) {
 	let tree = categories.getTree(categoriesData, rootParent);
 	const cidsCount = rootCid && tree[0] ? tree[0].children.length : tree.length;
 
-	const pageCount = Math.max(1, Math.ceil(cidsCount / meta.config.categoriesPerPage));
+	const pageCount = Math.max(
+		1,
+		Math.ceil(cidsCount / meta.config.categoriesPerPage),
+	);
 	const page = Math.min(parseInt(req.query.page, 10) || 1, pageCount);
 	const start = Math.max(0, (page - 1) * meta.config.categoriesPerPage);
 	const stop = start + meta.config.categoriesPerPage;
 
 	function trim(c) {
 		if (c.children) {
-			c.subCategoriesLeft = Math.max(0, c.children.length - c.subCategoriesPerPage);
+			c.subCategoriesLeft = Math.max(
+				0,
+				c.children.length - c.subCategoriesPerPage,
+			);
 			c.hasMoreSubCategories = c.children.length > c.subCategoriesPerPage;
-			c.showMorePage = Math.ceil(c.subCategoriesPerPage / meta.config.categoriesPerPage);
+			c.showMorePage = Math.ceil(
+				c.subCategoriesPerPage / meta.config.categoriesPerPage,
+			);
 			c.children = c.children.slice(0, c.subCategoriesPerPage);
-			c.children.forEach(c => trim(c));
+			c.children.forEach((c) => trim(c));
 		}
 	}
 	if (rootCid && tree[0] && Array.isArray(tree[0].children)) {
@@ -106,7 +137,10 @@ categoriesController.getAll = async function (req, res) {
 	if (rootCid) {
 		selectedCategory = await categories.getCategoryData(rootCid);
 	}
-	const crumbs = await buildBreadcrumbs(selectedCategory, '/admin/manage/categories');
+	const crumbs = await buildBreadcrumbs(
+		selectedCategory,
+		'/admin/manage/categories',
+	);
 	res.render('admin/manage/categories', {
 		categoriesTree: tree,
 		selectedCategory: selectedCategory,
@@ -128,8 +162,10 @@ async function buildBreadcrumbs(categoryData, url) {
 			cid: categoryData.cid,
 		},
 	];
-	const allCrumbs = await helpers.buildCategoryBreadcrumbs(categoryData.parentCid);
-	const crumbs = allCrumbs.filter(c => c.cid);
+	const allCrumbs = await helpers.buildCategoryBreadcrumbs(
+		categoryData.parentCid,
+	);
+	const crumbs = allCrumbs.filter((c) => c.cid);
 
 	crumbs.forEach((c) => {
 		c.url = `${url}?cid=${c.cid}`;
@@ -159,15 +195,16 @@ categoriesController.getAnalytics = async function (req, res) {
 
 categoriesController.getFederation = async function (req, res) {
 	const cid = req.params.category_id;
-	let [_following, pending, followers, name, { selectedCategory }] = await Promise.all([
-		db.getSortedSetMembers(`cid:${cid}:following`),
-		db.getSortedSetMembers(`followRequests:cid.${cid}`),
-		activitypub.notes.getCategoryFollowers(cid),
-		categories.getCategoryField(cid, 'name'),
-		helpers.getSelectedCategory(cid),
-	]);
+	let [_following, pending, followers, name, { selectedCategory }] =
+		await Promise.all([
+			db.getSortedSetMembers(`cid:${cid}:following`),
+			db.getSortedSetMembers(`followRequests:cid.${cid}`),
+			activitypub.notes.getCategoryFollowers(cid),
+			categories.getCategoryField(cid, 'name'),
+			helpers.getSelectedCategory(cid),
+		]);
 
-	const following = [..._following, ...pending].map(entry => ({
+	const following = [..._following, ...pending].map((entry) => ({
 		id: entry,
 		approved: !pending.includes(entry),
 	}));
@@ -229,7 +266,10 @@ categoriesController.removeRemote = async function (req, res) {
 		return helpers.formatApiResponse(400, res);
 	}
 
-	const parentCid = await categories.getCategoryField(req.params.cid, 'parentCid');
+	const parentCid = await categories.getCategoryField(
+		req.params.cid,
+		'parentCid',
+	);
 	await db.sortedSetRemove(`cid:${parentCid || 0}:children`, req.params.cid);
 	cache.del(`cid:${parentCid || 0}:children`);
 

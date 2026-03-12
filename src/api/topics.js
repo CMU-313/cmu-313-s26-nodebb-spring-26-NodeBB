@@ -22,12 +22,12 @@ const topicsAPI = module.exports;
 
 topicsAPI._checkThumbPrivileges = async function ({ tid, uid }) {
 	// Sanity-check the tid if it's strictly not a uuid
-	if ((isNaN(parseInt(tid, 10)) || !await topics.exists(tid))) {
+	if (isNaN(parseInt(tid, 10)) || !(await topics.exists(tid))) {
 		throw new Error('[[error:no-topic]]');
 	}
 
 	// While drafts are not protected, tids are
-	if (!await privileges.topics.canEdit(tid, uid)) {
+	if (!(await privileges.topics.canEdit(tid, uid))) {
 		throw new Error('[[error:no-privileges]]');
 	}
 };
@@ -60,7 +60,9 @@ topicsAPI.create = async function (caller, data) {
 	apiHelpers.setDefaultPostData(caller, payload);
 	const isScheduling = parseInt(data.timestamp, 10) > payload.timestamp;
 	if (isScheduling) {
-		if (await privileges.categories.can('topics:schedule', data.cid, caller.uid)) {
+		if (
+			await privileges.categories.can('topics:schedule', data.cid, caller.uid)
+		) {
 			payload.timestamp = parseInt(data.timestamp, 10);
 		} else {
 			throw new Error('[[error:no-privileges]]');
@@ -75,9 +77,14 @@ topicsAPI.create = async function (caller, data) {
 
 	const result = await topics.post(payload);
 
-	socketHelpers.emitToUids('event:new_post', { posts: [result.postData] }, [caller.uid]);
+	socketHelpers.emitToUids('event:new_post', { posts: [result.postData] }, [
+		caller.uid,
+	]);
 	socketHelpers.emitToUids('event:new_topic', result.topicData, [caller.uid]);
-	socketHelpers.notifyNew(caller.uid, 'newTopic', { posts: [result.postData], topic: result.topicData });
+	socketHelpers.notifyNew(caller.uid, 'newTopic', {
+		posts: [result.postData],
+		topic: result.topicData,
+	});
 
 	if (!isScheduling) {
 		await activitypub.out.create.note(caller.uid, result.postData.pid);
@@ -87,7 +94,11 @@ topicsAPI.create = async function (caller, data) {
 };
 
 topicsAPI.reply = async function (caller, data) {
-	if (!data || !data.tid || (meta.config.minimumPostLength !== 0 && !data.content)) {
+	if (
+		!data ||
+		!data.tid ||
+		(meta.config.minimumPostLength !== 0 && !data.content)
+	) {
 		throw new Error('[[error:invalid-data]]');
 	}
 	const payload = { ...data };
@@ -143,7 +154,11 @@ topicsAPI.pin = async function (caller, { tids, expiry }) {
 	await doTopicAction('pin', 'event:topic_pinned', caller, { tids });
 
 	if (expiry) {
-		await Promise.all(tids.map(async tid => topics.tools.setPinExpiry(tid, expiry, caller.uid)));
+		await Promise.all(
+			tids.map(async (tid) =>
+				topics.tools.setPinExpiry(tid, expiry, caller.uid),
+			),
+		);
 	}
 };
 
@@ -178,7 +193,7 @@ topicsAPI.unfollow = async function (caller, data) {
 };
 
 topicsAPI.updateTags = async (caller, { tid, tags }) => {
-	if (!await privileges.topics.canEdit(tid, caller.uid)) {
+	if (!(await privileges.topics.canEdit(tid, caller.uid))) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -189,7 +204,7 @@ topicsAPI.updateTags = async (caller, { tid, tags }) => {
 };
 
 topicsAPI.addTags = async (caller, { tid, tags }) => {
-	if (!await privileges.topics.canEdit(tid, caller.uid)) {
+	if (!(await privileges.topics.canEdit(tid, caller.uid))) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -202,7 +217,7 @@ topicsAPI.addTags = async (caller, { tid, tags }) => {
 };
 
 topicsAPI.deleteTags = async (caller, { tid }) => {
-	if (!await privileges.topics.canEdit(tid, caller.uid)) {
+	if (!(await privileges.topics.canEdit(tid, caller.uid))) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -210,7 +225,8 @@ topicsAPI.deleteTags = async (caller, { tid }) => {
 };
 
 topicsAPI.getThumbs = async (caller, { tid, thumbsOnly }) => {
-	if (isFinite(tid)) { // post_uuids can be passed in occasionally, in that case no checks are necessary
+	if (isFinite(tid)) {
+		// post_uuids can be passed in occasionally, in that case no checks are necessary
 		const [exists, canRead] = await Promise.all([
 			topics.exists(tid),
 			privileges.topics.can('topics:read', tid, caller.uid),
@@ -247,7 +263,7 @@ topicsAPI.reorderThumbs = async (caller, { tid, path, order }) => {
 };
 
 topicsAPI.getEvents = async (caller, { tid }) => {
-	if (!await privileges.topics.can('topics:read', tid, caller.uid)) {
+	if (!(await privileges.topics.can('topics:read', tid, caller.uid))) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -255,7 +271,7 @@ topicsAPI.getEvents = async (caller, { tid }) => {
 };
 
 topicsAPI.deleteEvent = async (caller, { tid, eventId }) => {
-	if (!await privileges.topics.isAdminOrMod(tid, caller.uid)) {
+	if (!(await privileges.topics.isAdminOrMod(tid, caller.uid))) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -302,47 +318,68 @@ topicsAPI.move = async (caller, { tid, cid }) => {
 	const uids = await user.getUidsFromSet('users:online', 0, -1);
 	const cids = [parseInt(cid, 10)];
 
-	await batch.processArray(tids, async (tids) => {
-		await Promise.all(tids.map(async (tid) => {
-			const canMove = await privileges.topics.isAdminOrMod(tid, caller.uid);
-			if (!canMove) {
-				throw new Error('[[error:no-privileges]]');
-			}
-			const topicData = await topics.getTopicFields(tid, ['tid', 'cid', 'mainPid', 'slug', 'deleted']);
-			topicData.toCid = cid;
-			if (!cids.includes(topicData.cid)) {
-				cids.push(topicData.cid);
-			}
-			await topics.tools.move(tid, {
-				cid,
-				uid: caller.uid,
-			});
+	await batch.processArray(
+		tids,
+		async (tids) => {
+			await Promise.all(
+				tids.map(async (tid) => {
+					const canMove = await privileges.topics.isAdminOrMod(tid, caller.uid);
+					if (!canMove) {
+						throw new Error('[[error:no-privileges]]');
+					}
+					const topicData = await topics.getTopicFields(tid, [
+						'tid',
+						'cid',
+						'mainPid',
+						'slug',
+						'deleted',
+					]);
+					topicData.toCid = cid;
+					if (!cids.includes(topicData.cid)) {
+						cids.push(topicData.cid);
+					}
+					await topics.tools.move(tid, {
+						cid,
+						uid: caller.uid,
+					});
 
-			const notifyUids = await privileges.categories.filterUids('topics:read', topicData.cid, uids);
-			socketHelpers.emitToUids('event:topic_moved', topicData, notifyUids);
-			if (!topicData.deleted) {
-				socketHelpers.sendNotificationToTopicOwner(tid, caller.uid, 'move', 'notifications:moved-your-topic');
+					const notifyUids = await privileges.categories.filterUids(
+						'topics:read',
+						topicData.cid,
+						uids,
+					);
+					socketHelpers.emitToUids('event:topic_moved', topicData, notifyUids);
+					if (!topicData.deleted) {
+						socketHelpers.sendNotificationToTopicOwner(
+							tid,
+							caller.uid,
+							'move',
+							'notifications:moved-your-topic',
+						);
 
-				if (utils.isNumber(cid) && parseInt(cid, 10) === -1) {
-					activitypub.out.remove.context(caller.uid, tid); // 7888-style
-					activitypub.out.delete.note(caller.uid, topicData.mainPid); // 1b12-style
-				} else {
-					activitypub.out.move.context(caller.uid, tid);
-					activitypub.out.announce.topic(tid);
-				}
-				activitypub.out.undo.announce('cid', topicData.cid, tid); // microblogs
-			}
+						if (utils.isNumber(cid) && parseInt(cid, 10) === -1) {
+							activitypub.out.remove.context(caller.uid, tid); // 7888-style
+							activitypub.out.delete.note(caller.uid, topicData.mainPid); // 1b12-style
+						} else {
+							activitypub.out.move.context(caller.uid, tid);
+							activitypub.out.announce.topic(tid);
+						}
+						activitypub.out.undo.announce('cid', topicData.cid, tid); // microblogs
+					}
 
-			await events.log({
-				type: `topic-move`,
-				uid: caller.uid,
-				ip: caller.ip,
-				tid: tid,
-				fromCid: topicData.cid,
-				toCid: cid,
-			});
-		}));
-	}, { batch: 10 });
+					await events.log({
+						type: `topic-move`,
+						uid: caller.uid,
+						ip: caller.ip,
+						tid: tid,
+						fromCid: topicData.cid,
+						toCid: cid,
+					});
+				}),
+			);
+		},
+		{ batch: 10 },
+	);
 
 	await categories.onTopicsMoved(cids);
 };

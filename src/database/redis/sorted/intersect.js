@@ -1,4 +1,3 @@
-
 'use strict';
 
 module.exports = function (module) {
@@ -47,7 +46,7 @@ module.exports = function (module) {
 
 		const multi = module.client.multi();
 		multi.zInterStore(tempSetName, sets, interParams);
-		multi[rangeCmd](tempSetName, start, stop, { REV: params.reverse});
+		multi[rangeCmd](tempSetName, start, stop, { REV: params.reverse });
 		multi.del(tempSetName);
 		let results = await helpers.execBatch(multi);
 

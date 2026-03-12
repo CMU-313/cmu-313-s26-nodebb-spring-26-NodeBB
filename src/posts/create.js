@@ -23,12 +23,17 @@ module.exports = function (Posts) {
 			throw new Error('[[error:invalid-uid]]');
 		}
 
-		if (data.toPid && !utils.isNumber(data.toPid) && !activitypub.helpers.isUri(data.toPid)) {
+		if (
+			data.toPid &&
+			!utils.isNumber(data.toPid) &&
+			!activitypub.helpers.isUri(data.toPid)
+		) {
 			throw new Error('[[error:invalid-pid]]');
 		}
 
-		const pid = data.pid || await db.incrObjectField('global', 'nextPid');
+		const pid = data.pid || (await db.incrObjectField('global', 'nextPid'));
 		let postData = { pid, uid, tid, content, sourceContent, timestamp };
+		postData.anonymous = data.anonymous || false;
 
 		if (data.toPid) {
 			postData.toPid = data.toPid;
@@ -50,8 +55,10 @@ module.exports = function (Posts) {
 			// Rewrite emoji references to inline image assets
 			if (_activitypub && _activitypub.tag && Array.isArray(_activitypub.tag)) {
 				_activitypub.tag
-					.filter(tag => tag.type === 'Emoji' &&
-								tag.icon && tag.icon.type === 'Image')
+					.filter(
+						(tag) =>
+							tag.type === 'Emoji' && tag.icon && tag.icon.type === 'Image',
+					)
 					.forEach((tag) => {
 						if (!tag.name.startsWith(':')) {
 							tag.name = `:${tag.name}`;
@@ -60,15 +67,27 @@ module.exports = function (Posts) {
 							tag.name = `${tag.name}:`;
 						}
 
-						const property = postData.sourceContent && !postData.content ? 'sourceContent' : 'content';
-						postData[property] = postData[property].replace(new RegExp(tag.name, 'g'), `<img class="not-responsive emoji" src="${tag.icon.url}" title="${tag.name}" />`);
+						const property =
+							postData.sourceContent && !postData.content
+								? 'sourceContent'
+								: 'content';
+						postData[property] = postData[property].replace(
+							new RegExp(tag.name, 'g'),
+							`<img class="not-responsive emoji" src="${tag.icon.url}" title="${tag.name}" />`,
+						);
 					});
 			}
 
-			hasAttachment = _activitypub && _activitypub.attachment && _activitypub.attachment.length;
+			hasAttachment =
+				_activitypub &&
+				_activitypub.attachment &&
+				_activitypub.attachment.length;
 		}
 
-		({ post: postData } = await plugins.hooks.fire('filter:post.create', { post: postData, data: data }));
+		({ post: postData } = await plugins.hooks.fire('filter:post.create', {
+			post: postData,
+			data: data,
+		}));
 		await db.setObject(`post:${postData.pid}`, postData);
 
 		const topicData = await topics.getTopicFields(tid, ['cid', 'pinned']);
@@ -83,12 +102,19 @@ module.exports = function (Posts) {
 			groups.onNewPostMade(postData),
 			addReplyTo(postData, timestamp),
 			Posts.uploads.sync(pid),
-			hasAttachment ? Posts.attachments.update(pid, _activitypub.attachment) : null,
+			hasAttachment
+				? Posts.attachments.update(pid, _activitypub.attachment)
+				: null,
 		]);
 
-		const result = await plugins.hooks.fire('filter:post.get', { post: postData, uid: data.uid });
+		const result = await plugins.hooks.fire('filter:post.get', {
+			post: postData,
+			uid: data.uid,
+		});
 		result.post.isMain = isMain;
-		plugins.hooks.fire('action:post.save', { post: { ...result.post, _activitypub } });
+		plugins.hooks.fire('action:post.save', {
+			post: { ...result.post, _activitypub },
+		});
 		return result.post;
 	};
 

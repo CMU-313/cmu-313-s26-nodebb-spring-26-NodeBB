@@ -25,7 +25,8 @@ Feps.announce = async function announce(id, activity) {
 	const localCid = utils.isNumber(cid) && cid > 0;
 	const addressed = activitypub.helpers.addressed(cid, activity);
 	const shouldAnnounce = localCid || (utils.isNumber(tid) && !addressed);
-	if (!shouldAnnounce) { // inverse conditionals can kiss my ass.
+	if (!shouldAnnounce) {
+		// inverse conditionals can kiss my ass.
 		return;
 	}
 
@@ -36,7 +37,9 @@ Feps.announce = async function announce(id, activity) {
 		}
 		return memo;
 	}, []);
-	const followers = localCid ? await activitypub.notes.getCategoryFollowers(cid) : [cid];
+	const followers = localCid
+		? await activitypub.notes.getCategoryFollowers(cid)
+		: [cid];
 	const targets = relays.concat(followers);
 	if (!targets.length) {
 		return;
@@ -56,11 +59,15 @@ Feps.announce = async function announce(id, activity) {
 	if (activity.type === 'Create') {
 		const isMain = await posts.isMain(localId || id);
 		if (isMain) {
-			activitypub.helpers.log(`[activitypub/inbox.announce(1b12)] Announcing plain object (${activity.id}) to followers of cid ${cid} and ${relays.length} relays`);
+			activitypub.helpers.log(
+				`[activitypub/inbox.announce(1b12)] Announcing plain object (${activity.id}) to followers of cid ${cid} and ${relays.length} relays`,
+			);
 			await activitypub.send('cid', localCid ? cid : 0, targets, {
 				id: `${nconf.get('url')}/post/${encodeURIComponent(id)}#activity/announce/${localCid ? `cid/${cid}` : 'uid/0'}`,
 				type: 'Announce',
-				actor: localCid ? `${nconf.get('url')}/category/${cid}` : `${nconf.get('url')}/actor`,
+				actor: localCid
+					? `${nconf.get('url')}/category/${cid}`
+					: `${nconf.get('url')}/actor`,
 				to,
 				cc,
 				object: activity.object,
@@ -68,11 +75,15 @@ Feps.announce = async function announce(id, activity) {
 		}
 	}
 
-	activitypub.helpers.log(`[activitypub/inbox.announce(1b12)] Announcing ${activity.type} (${activity.id}) to followers of cid ${cid} and ${relays.length} relays`);
+	activitypub.helpers.log(
+		`[activitypub/inbox.announce(1b12)] Announcing ${activity.type} (${activity.id}) to followers of cid ${cid} and ${relays.length} relays`,
+	);
 	await activitypub.send('cid', localCid ? cid : 0, targets, {
 		id: `${nconf.get('url')}/post/${encodeURIComponent(id)}#activity/announce/${now}`,
 		type: 'Announce',
-		actor: localCid ? `${nconf.get('url')}/category/${cid}` : `${nconf.get('url')}/actor`,
+		actor: localCid
+			? `${nconf.get('url')}/category/${cid}`
+			: `${nconf.get('url')}/actor`,
 		to,
 		cc,
 		object: activity,

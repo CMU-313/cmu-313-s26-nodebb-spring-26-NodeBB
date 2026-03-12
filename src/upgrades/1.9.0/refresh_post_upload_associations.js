@@ -10,11 +10,15 @@ module.exports = {
 	method: async function () {
 		const { progress } = this;
 		progress.total = await db.sortedSetCard('posts:pid');
-		await batch.processSortedSet('posts:pid', async (pids) => {
-			await Promise.all(pids.map(pid => posts.uploads.sync(pid)));
-			progress.incr(pids.length);
-		}, {
-			batch: 500,
-		});
+		await batch.processSortedSet(
+			'posts:pid',
+			async (pids) => {
+				await Promise.all(pids.map((pid) => posts.uploads.sync(pid)));
+				progress.incr(pids.length);
+			},
+			{
+				batch: 500,
+			},
+		);
 	},
 };

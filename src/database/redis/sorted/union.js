@@ -1,4 +1,3 @@
-
 'use strict';
 
 module.exports = function (module) {
@@ -30,7 +29,9 @@ module.exports = function (module) {
 		const rangeCmd = params.withScores ? 'zRangeWithScores' : 'zRange';
 		const multi = module.client.multi();
 		multi.zUnionStore(tempSetName, params.sets);
-		multi[rangeCmd](tempSetName, params.start, params.stop, { REV: params.reverse });
+		multi[rangeCmd](tempSetName, params.start, params.stop, {
+			REV: params.reverse,
+		});
 		multi.del(tempSetName);
 		let results = await helpers.execBatch(multi);
 		if (!params.withScores) {

@@ -9,7 +9,7 @@ const Rules = module.exports;
 
 Rules.list = async () => {
 	const rids = await db.getSortedSetMembers('categorization:rid');
-	let rules = await db.getObjects(rids.map(rid => `rid:${rid}`));
+	let rules = await db.getObjects(rids.map((rid) => `rid:${rid}`));
 	rules = rules.map((rule, idx) => {
 		rule.rid = rids[idx];
 		return rule;

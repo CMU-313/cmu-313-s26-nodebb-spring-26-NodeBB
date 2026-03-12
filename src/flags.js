@@ -22,22 +22,34 @@ const batch = require('./batch');
 const Flags = module.exports;
 
 Flags._states = new Map([
-	['open', {
-		label: '[[flags:state-open]]',
-		class: 'danger',
-	}],
-	['wip', {
-		label: '[[flags:state-wip]]',
-		class: 'warning',
-	}],
-	['resolved', {
-		label: '[[flags:state-resolved]]',
-		class: 'success',
-	}],
-	['rejected', {
-		label: '[[flags:state-rejected]]',
-		class: 'secondary',
-	}],
+	[
+		'open',
+		{
+			label: '[[flags:state-open]]',
+			class: 'danger',
+		},
+	],
+	[
+		'wip',
+		{
+			label: '[[flags:state-wip]]',
+			class: 'warning',
+		},
+	],
+	[
+		'resolved',
+		{
+			label: '[[flags:state-resolved]]',
+			class: 'success',
+		},
+	],
+	[
+		'rejected',
+		{
+			label: '[[flags:state-rejected]]',
+			class: 'secondary',
+		},
+	],
 ]);
 
 Flags.init = async function () {
@@ -49,7 +61,7 @@ Flags.init = async function () {
 			if (value.length === 1) {
 				sets.push(prefix + value[0]);
 			} else {
-				orSets.push(value.map(x => prefix + x));
+				orSets.push(value.map((x) => prefix + x));
 			}
 		}
 	}
@@ -74,8 +86,12 @@ Flags.init = async function () {
 			cid: function (sets, orSets, key) {
 				prepareSets(sets, orSets, 'flags:byCid:', key);
 			},
-			page: function () { /* noop */ },
-			perPage: function () { /* noop */ },
+			page: function () {
+				/* noop */
+			},
+			perPage: function () {
+				/* noop */
+			},
 			quick: function (sets, orSets, key, uid) {
 				switch (key) {
 					case 'mine':
@@ -95,7 +111,8 @@ Flags.init = async function () {
 	};
 
 	try {
-		({ filters: Flags._filters, states: Flags._states } = await plugins.hooks.fire('filter:flags.init', hookData));
+		({ filters: Flags._filters, states: Flags._states } =
+			await plugins.hooks.fire('filter:flags.init', hookData));
 	} catch (err) {
 		winston.error(`[flags/init] Could not retrieve filters\n${err.stack}`);
 		Flags._filters = {};
@@ -139,8 +156,12 @@ Flags.getFlagIdsWithFilters = async function ({ filters, uid, query }) {
 	const orSets = [];
 
 	// Default filter
-	filters.page = filters.hasOwnProperty('page') ? Math.abs(parseInt(filters.page, 10) || 1) : 1;
-	filters.perPage = filters.hasOwnProperty('perPage') ? Math.abs(parseInt(filters.perPage, 10) || 20) : 20;
+	filters.page = filters.hasOwnProperty('page')
+		? Math.abs(parseInt(filters.page, 10) || 1)
+		: 1;
+	filters.perPage = filters.hasOwnProperty('perPage')
+		? Math.abs(parseInt(filters.perPage, 10) || 20)
+		: 20;
 
 	for (const type of Object.keys(filters)) {
 		if (Flags._filters.hasOwnProperty(type)) {
@@ -149,17 +170,32 @@ Flags.getFlagIdsWithFilters = async function ({ filters, uid, query }) {
 			winston.warn(`[flags/list] No flag filter type found: ${type}`);
 		}
 	}
-	sets = (sets.length || orSets.length) ? sets : ['flags:datetime']; // No filter default
+	sets = sets.length || orSets.length ? sets : ['flags:datetime']; // No filter default
 
 	let flagIds = [];
 	if (sets.length === 1) {
 		flagIds = await db.getSortedSetRevRange(sets[0], 0, -1);
 	} else if (sets.length > 1) {
-		flagIds = await db.getSortedSetRevIntersect({ sets: sets, start: 0, stop: -1, aggregate: 'MAX' });
+		flagIds = await db.getSortedSetRevIntersect({
+			sets: sets,
+			start: 0,
+			stop: -1,
+			aggregate: 'MAX',
+		});
 	}
 
 	if (orSets.length) {
-		let _flagIds = await Promise.all(orSets.map(async orSet => await db.getSortedSetRevUnion({ sets: orSet, start: 0, stop: -1, aggregate: 'MAX' })));
+		let _flagIds = await Promise.all(
+			orSets.map(
+				async (orSet) =>
+					await db.getSortedSetRevUnion({
+						sets: orSet,
+						start: 0,
+						stop: -1,
+						aggregate: 'MAX',
+					}),
+			),
+		);
 
 		// Each individual orSet is ANDed together to construct the final list of flagIds
 		_flagIds = _.intersection(..._flagIds);
@@ -174,12 +210,15 @@ Flags.getFlagIdsWithFilters = async function ({ filters, uid, query }) {
 		}
 	}
 
-	const result = await plugins.hooks.fire('filter:flags.getFlagIdsWithFilters', {
-		filters,
-		uid,
-		query,
-		flagIds,
-	});
+	const result = await plugins.hooks.fire(
+		'filter:flags.getFlagIdsWithFilters',
+		{
+			filters,
+			uid,
+			query,
+			flagIds,
+		},
+	);
 	return result.flagIds;
 };
 
@@ -196,25 +235,32 @@ Flags.list = async function (data) {
 	// Create subset for parsing based on page number (n=20)
 	const flagsPerPage = Math.abs(parseInt(filters.perPage, 10) || 1);
 	const pageCount = Math.ceil(flagIds.length / flagsPerPage);
-	flagIds = flagIds.slice((filters.page - 1) * flagsPerPage, filters.page * flagsPerPage);
+	flagIds = flagIds.slice(
+		(filters.page - 1) * flagsPerPage,
+		filters.page * flagsPerPage,
+	);
 
-	const reportCounts = await db.sortedSetsCard(flagIds.map(flagId => `flag:${flagId}:reports`));
+	const reportCounts = await db.sortedSetsCard(
+		flagIds.map((flagId) => `flag:${flagId}:reports`),
+	);
 
-	const flags = await Promise.all(flagIds.map(async (flagId, idx) => {
-		let flagObj = await db.getObject(`flag:${flagId}`);
-		flagObj = {
-			state: 'open',
-			assignee: null,
-			heat: reportCounts[idx],
-			...flagObj,
-		};
-		flagObj.labelClass = Flags._states.get(flagObj.state).class;
+	const flags = await Promise.all(
+		flagIds.map(async (flagId, idx) => {
+			let flagObj = await db.getObject(`flag:${flagId}`);
+			flagObj = {
+				state: 'open',
+				assignee: null,
+				heat: reportCounts[idx],
+				...flagObj,
+			};
+			flagObj.labelClass = Flags._states.get(flagObj.state).class;
 
-		return Object.assign(flagObj, {
-			target_readable: `${flagObj.type.charAt(0).toUpperCase() + flagObj.type.slice(1)} ${flagObj.targetId}`,
-			datetimeISO: utils.toISOString(flagObj.datetime),
-		});
-	}));
+			return Object.assign(flagObj, {
+				target_readable: `${flagObj.type.charAt(0).toUpperCase() + flagObj.type.slice(1)} ${flagObj.targetId}`,
+				datetimeISO: utils.toISOString(flagObj.datetime),
+			});
+		}),
+	);
 
 	const payload = await plugins.hooks.fire('filter:flags.list', {
 		flags: flags,
@@ -232,7 +278,7 @@ Flags.list = async function (data) {
 
 Flags.sort = async function (flagIds, sort) {
 	const filterPosts = async (flagIds) => {
-		const keys = flagIds.map(id => `flag:${id}`);
+		const keys = flagIds.map((id) => `flag:${id}`);
 		const types = await db.getObjectsFields(keys, ['type']);
 		return flagIds.filter((id, idx) => types[idx].type === 'post');
 	};
@@ -244,13 +290,14 @@ Flags.sort = async function (flagIds, sort) {
 			break;
 
 		case 'reports': {
-			const keys = flagIds.map(id => `flag:${id}:reports`);
+			const keys = flagIds.map((id) => `flag:${id}:reports`);
 			const heat = await db.sortedSetsCard(keys);
 			const mapped = heat.map((el, i) => ({
-				index: i, heat: el,
+				index: i,
+				heat: el,
 			}));
 			mapped.sort((a, b) => b.heat - a.heat);
-			flagIds = mapped.map(obj => flagIds[obj.index]);
+			flagIds = mapped.map((obj) => flagIds[obj.index]);
 			break;
 		}
 
@@ -258,9 +305,13 @@ Flags.sort = async function (flagIds, sort) {
 		case 'downvotes':
 		case 'replies': {
 			flagIds = await filterPosts(flagIds);
-			const keys = flagIds.map(id => `flag:${id}`);
-			const pids = (await db.getObjectsFields(keys, ['targetId'])).map(obj => obj.targetId);
-			const votes = (await posts.getPostsFields(pids, [sort])).map(obj => parseInt(obj[sort], 10) || 0);
+			const keys = flagIds.map((id) => `flag:${id}`);
+			const pids = (await db.getObjectsFields(keys, ['targetId'])).map(
+				(obj) => obj.targetId,
+			);
+			const votes = (await posts.getPostsFields(pids, [sort])).map(
+				(obj) => parseInt(obj[sort], 10) || 0,
+			);
 			const sortRef = flagIds.reduce((memo, cur, idx) => {
 				memo[cur] = votes[idx];
 				return memo;
@@ -300,16 +351,28 @@ Flags.validate = async function (payload) {
 
 	if (payload.type === 'post') {
 		const editable = await privileges.posts.canEdit(payload.id, payload.uid);
-		if (!editable.flag && !meta.config['reputation:disabled'] && reporter.reputation < meta.config['min:rep:flag']) {
-			throw new Error(`[[error:not-enough-reputation-to-flag, ${meta.config['min:rep:flag']}]]`);
+		if (
+			!editable.flag &&
+			!meta.config['reputation:disabled'] &&
+			reporter.reputation < meta.config['min:rep:flag']
+		) {
+			throw new Error(
+				`[[error:not-enough-reputation-to-flag, ${meta.config['min:rep:flag']}]]`,
+			);
 		}
 	} else if (payload.type === 'user') {
 		if (parseInt(payload.id, 10) === parseInt(payload.uid, 10)) {
 			throw new Error('[[error:cant-flag-self]]');
 		}
 		const editable = await privileges.users.canEdit(payload.uid, payload.id);
-		if (!editable && !meta.config['reputation:disabled'] && reporter.reputation < meta.config['min:rep:flag']) {
-			throw new Error(`[[error:not-enough-reputation-to-flag, ${meta.config['min:rep:flag']}]]`);
+		if (
+			!editable &&
+			!meta.config['reputation:disabled'] &&
+			reporter.reputation < meta.config['min:rep:flag']
+		) {
+			throw new Error(
+				`[[error:not-enough-reputation-to-flag, ${meta.config['min:rep:flag']}]]`,
+			);
 		}
 	} else {
 		throw new Error('[[error:invalid-data]]');
@@ -317,7 +380,11 @@ Flags.validate = async function (payload) {
 };
 
 Flags.getNotes = async function (flagId) {
-	let notes = await db.getSortedSetRevRangeWithScores(`flag:${flagId}:notes`, 0, -1);
+	let notes = await db.getSortedSetRevRangeWithScores(
+		`flag:${flagId}:notes`,
+		0,
+		-1,
+	);
 	notes = await modifyNotes(notes);
 	return notes;
 };
@@ -328,7 +395,13 @@ Flags.getNote = async function (flagId, datetime) {
 		throw new Error('[[error:invalid-data]]');
 	}
 
-	let notes = await db.getSortedSetRangeByScoreWithScores(`flag:${flagId}:notes`, 0, 1, datetime, datetime);
+	let notes = await db.getSortedSetRangeByScoreWithScores(
+		`flag:${flagId}:notes`,
+		0,
+		1,
+		datetime,
+		datetime,
+	);
 	if (!notes.length) {
 		throw new Error('[[error:invalid-data]]');
 	}
@@ -368,7 +441,11 @@ async function modifyNotes(notes) {
 			datetimeISO: utils.toISOString(note.score),
 		};
 	});
-	const userData = await user.getUsersFields(uids, ['username', 'userslug', 'picture']);
+	const userData = await user.getUsersFields(uids, [
+		'username',
+		'userslug',
+		'picture',
+	]);
 	return notes.map((note, idx) => {
 		note.user = userData[idx];
 		note.content = validator.escape(note.content);
@@ -382,7 +459,13 @@ Flags.deleteNote = async function (flagId, datetime) {
 		throw new Error('[[error:invalid-data]]');
 	}
 
-	const note = await db.getSortedSetRangeByScore(`flag:${flagId}:notes`, 0, 1, datetime, datetime);
+	const note = await db.getSortedSetRangeByScore(
+		`flag:${flagId}:notes`,
+		0,
+		1,
+		datetime,
+		datetime,
+	);
 	if (!note.length) {
 		throw new Error('[[error:invalid-data]]');
 	}
@@ -390,23 +473,32 @@ Flags.deleteNote = async function (flagId, datetime) {
 	await db.sortedSetRemove(`flag:${flagId}:notes`, note[0]);
 };
 
-Flags.create = async function (type, id, uid, reason, timestamp, forceFlag = false, notifyRemote = false) {
+Flags.create = async function (
+	type,
+	id,
+	uid,
+	reason,
+	timestamp,
+	forceFlag = false,
+	notifyRemote = false,
+) {
 	let doHistoryAppend = false;
 	if (!timestamp) {
 		timestamp = Date.now();
 		doHistoryAppend = true;
 	}
-	const [flagExists, targetExists,, targetFlagged, targetUid, targetCid] = await Promise.all([
-		// Sanity checks
-		Flags.exists(type, id, uid),
-		Flags.targetExists(type, id),
-		Flags.canFlag(type, id, uid, forceFlag),
-		Flags.targetFlagged(type, id),
+	const [flagExists, targetExists, , targetFlagged, targetUid, targetCid] =
+		await Promise.all([
+			// Sanity checks
+			Flags.exists(type, id, uid),
+			Flags.targetExists(type, id),
+			Flags.canFlag(type, id, uid, forceFlag),
+			Flags.targetFlagged(type, id),
 
-		// Extra data for zset insertion
-		Flags.getTargetUid(type, id),
-		Flags.getTargetCid(type, id),
-	]);
+			// Extra data for zset insertion
+			Flags.getTargetUid(type, id),
+			Flags.getTargetCid(type, id),
+		]);
 	if (!forceFlag && flagExists) {
 		throw new Error(`[[error:${type}-already-flagged]]`);
 	} else if (!targetExists) {
@@ -417,7 +509,16 @@ Flags.create = async function (type, id, uid, reason, timestamp, forceFlag = fal
 	if (targetFlagged) {
 		const flagId = await Flags.getFlagIdByTarget(type, id);
 		await Promise.all([
-			Flags.addReport(flagId, type, id, uid, reason, timestamp, targetUid, notifyRemote),
+			Flags.addReport(
+				flagId,
+				type,
+				id,
+				uid,
+				reason,
+				timestamp,
+				targetUid,
+				notifyRemote,
+			),
 			Flags.update(flagId, uid, {
 				state: 'open',
 				report: 'added',
@@ -438,25 +539,38 @@ Flags.create = async function (type, id, uid, reason, timestamp, forceFlag = fal
 			targetUid: targetUid,
 			datetime: timestamp,
 		}),
-		Flags.addReport(flagId, type, id, uid, reason, timestamp, targetUid, notifyRemote),
+		Flags.addReport(
+			flagId,
+			type,
+			id,
+			uid,
+			reason,
+			timestamp,
+			targetUid,
+			notifyRemote,
+		),
 		db.sortedSetAdd('flags:datetime', timestamp, flagId), // by time, the default
 		db.sortedSetAdd(`flags:byType:${type}`, timestamp, flagId), // by flag type
 		db.sortedSetIncrBy('flags:byTarget', 1, [type, id].join(':')), // by flag target (score is count)
-		analytics.increment('flags') // some fancy analytics
+		analytics.increment('flags'), // some fancy analytics
 	);
 
 	if (targetUid) {
-		batched.push(db.sortedSetAdd(`flags:byTargetUid:${targetUid}`, timestamp, flagId)); // by target uid
+		batched.push(
+			db.sortedSetAdd(`flags:byTargetUid:${targetUid}`, timestamp, flagId),
+		); // by target uid
 	}
 
 	if (targetCid) {
-		batched.push(db.sortedSetAdd(`flags:byCid:${targetCid}`, timestamp, flagId)); // by target cid
+		batched.push(
+			db.sortedSetAdd(`flags:byCid:${targetCid}`, timestamp, flagId),
+		); // by target cid
 	}
 
 	if (type === 'post') {
 		batched.push(
 			db.sortedSetAdd(`flags:byPid:${id}`, timestamp, flagId), // by target pid
-			posts.setPostField(id, 'flagId', flagId)
+			posts.setPostField(id, 'flagId', flagId),
 		);
 
 		if (targetUid && parseInt(targetUid, 10) !== parseInt(uid, 10)) {
@@ -484,81 +598,135 @@ Flags.create = async function (type, id, uid, reason, timestamp, forceFlag = fal
 };
 
 Flags.purge = async function (flagIds) {
-	const flagData = (await db.getObjects(flagIds.map(flagId => `flag:${flagId}`))).filter(Boolean);
-	const postFlags = flagData.filter(flagObj => flagObj.type === 'post');
-	const userFlags = flagData.filter(flagObj => flagObj.type === 'user');
-	const assignedFlags = flagData.filter(flagObj => !!flagObj.assignee);
+	const flagData = (
+		await db.getObjects(flagIds.map((flagId) => `flag:${flagId}`))
+	).filter(Boolean);
+	const postFlags = flagData.filter((flagObj) => flagObj.type === 'post');
+	const userFlags = flagData.filter((flagObj) => flagObj.type === 'user');
+	const assignedFlags = flagData.filter((flagObj) => !!flagObj.assignee);
 
 	const [allReports, cids] = await Promise.all([
-		db.getSortedSetsMembers(flagData.map(flagObj => `flag:${flagObj.flagId}:reports`)),
+		db.getSortedSetsMembers(
+			flagData.map((flagObj) => `flag:${flagObj.flagId}:reports`),
+		),
 		categories.getAllCidsFromSet('categories:cid'),
 	]);
-	const allReporterUids = allReports.map(flagReports => flagReports.map(report => report && report.split(';')[0]));
+	const allReporterUids = allReports.map((flagReports) =>
+		flagReports.map((report) => report && report.split(';')[0]),
+	);
 	const removeReporters = [];
 	flagData.forEach((flagObj, i) => {
 		if (Array.isArray(allReporterUids[i])) {
 			allReporterUids[i].forEach((uid) => {
-				removeReporters.push([`flags:hash`, [flagObj.type, flagObj.targetId, uid].join(':')]);
+				removeReporters.push([
+					`flags:hash`,
+					[flagObj.type, flagObj.targetId, uid].join(':'),
+				]);
 				removeReporters.push([`flags:byReporter:${uid}`, flagObj.flagId]);
 			});
 		}
 	});
 	await Promise.all([
 		db.sortedSetRemoveBulk([
-			...flagData.map(flagObj => ([`flags:byType:${flagObj.type}`, flagObj.flagId])),
-			...flagData.map(flagObj => ([`flags:byState:${flagObj.state}`, flagObj.flagId])),
+			...flagData.map((flagObj) => [
+				`flags:byType:${flagObj.type}`,
+				flagObj.flagId,
+			]),
+			...flagData.map((flagObj) => [
+				`flags:byState:${flagObj.state}`,
+				flagObj.flagId,
+			]),
 			...removeReporters,
-			...postFlags.map(flagObj => ([`flags:byPid:${flagObj.targetId}`, flagObj.flagId])),
-			...assignedFlags.map(flagObj => ([`flags:byAssignee:${flagObj.assignee}`, flagObj.flagId])),
-			...userFlags.map(flagObj => ([`flags:byTargetUid:${flagObj.targetUid}`, flagObj.flagId])),
+			...postFlags.map((flagObj) => [
+				`flags:byPid:${flagObj.targetId}`,
+				flagObj.flagId,
+			]),
+			...assignedFlags.map((flagObj) => [
+				`flags:byAssignee:${flagObj.assignee}`,
+				flagObj.flagId,
+			]),
+			...userFlags.map((flagObj) => [
+				`flags:byTargetUid:${flagObj.targetUid}`,
+				flagObj.flagId,
+			]),
 		]),
-		db.deleteObjectFields(postFlags.map(flagObj => `post:${flagObj.targetId}`, ['flagId'])),
-		db.deleteObjectFields(userFlags.map(flagObj => `user:${flagObj.targetId}`, ['flagId'])),
+		db.deleteObjectFields(
+			postFlags.map((flagObj) => `post:${flagObj.targetId}`, ['flagId']),
+		),
+		db.deleteObjectFields(
+			userFlags.map((flagObj) => `user:${flagObj.targetId}`, ['flagId']),
+		),
 		db.deleteAll([
-			...flagIds.map(flagId => `flag:${flagId}`),
-			...flagIds.map(flagId => `flag:${flagId}:notes`),
-			...flagIds.map(flagId => `flag:${flagId}:reports`),
-			...flagIds.map(flagId => `flag:${flagId}:history`),
+			...flagIds.map((flagId) => `flag:${flagId}`),
+			...flagIds.map((flagId) => `flag:${flagId}:notes`),
+			...flagIds.map((flagId) => `flag:${flagId}:reports`),
+			...flagIds.map((flagId) => `flag:${flagId}:history`),
 		]),
-		db.sortedSetRemove(cids.map(cid => `flags:byCid:${cid}`), flagIds),
+		db.sortedSetRemove(
+			cids.map((cid) => `flags:byCid:${cid}`),
+			flagIds,
+		),
 		db.sortedSetRemove('flags:datetime', flagIds),
 		db.sortedSetRemove(
 			'flags:byTarget',
-			flagData.map(flagObj => [flagObj.type, flagObj.targetId].join(':'))
+			flagData.map((flagObj) => [flagObj.type, flagObj.targetId].join(':')),
 		),
-		flagData.flatMap(
-			async (flagObj, i) => allReporterUids[i].map(async (uid) => {
+		flagData.flatMap(async (flagObj, i) =>
+			allReporterUids[i].map(async (uid) => {
 				if (await db.isSortedSetMember(`flag:${flagObj.flagId}:remote`, uid)) {
 					await activitypub.out.undo.flag(uid, flagObj);
 				}
-			})
+			}),
 		),
 	]);
 };
 
 Flags.getReports = async function (flagId) {
-	const payload = await db.getSortedSetRevRangeWithScores(`flag:${flagId}:reports`, 0, -1);
-	const [reports, uids] = payload.reduce((memo, cur) => {
-		const value = cur.value.split(';');
-		memo[1].push(value.shift());
-		cur.value = validator.escape(String(value.join(';')));
-		memo[0].push(cur);
+	const payload = await db.getSortedSetRevRangeWithScores(
+		`flag:${flagId}:reports`,
+		0,
+		-1,
+	);
+	const [reports, uids] = payload.reduce(
+		(memo, cur) => {
+			const value = cur.value.split(';');
+			memo[1].push(value.shift());
+			cur.value = validator.escape(String(value.join(';')));
+			memo[0].push(cur);
 
-		return memo;
-	}, [[], []]);
+			return memo;
+		},
+		[[], []],
+	);
 
-	await Promise.all(reports.map(async (report, idx) => {
-		report.timestamp = report.score;
-		report.timestampISO = new Date(report.score).toISOString();
-		delete report.score;
-		report.reporter = await user.getUserFields(uids[idx], ['username', 'userslug', 'picture', 'reputation']);
-	}));
+	await Promise.all(
+		reports.map(async (report, idx) => {
+			report.timestamp = report.score;
+			report.timestampISO = new Date(report.score).toISOString();
+			delete report.score;
+			report.reporter = await user.getUserFields(uids[idx], [
+				'username',
+				'userslug',
+				'picture',
+				'reputation',
+			]);
+		}),
+	);
 
 	return reports;
 };
 
 // Not meant to be called directly, call Flags.create() instead.
-Flags.addReport = async function (flagId, type, id, uid, reason, timestamp, targetUid, notifyRemote) {
+Flags.addReport = async function (
+	flagId,
+	type,
+	id,
+	uid,
+	reason,
+	timestamp,
+	targetUid,
+	notifyRemote,
+) {
 	await db.sortedSetAddBulk([
 		[`flags:byReporter:${uid}`, timestamp, flagId],
 		[`flag:${flagId}:reports`, timestamp, [uid, reason].join(';')],
@@ -567,10 +735,25 @@ Flags.addReport = async function (flagId, type, id, uid, reason, timestamp, targ
 	]);
 
 	if (notifyRemote && activitypub.helpers.isUri(id)) {
-		await activitypub.out.flag(uid, { flagId, type, targetId: id, targetUid, uid, reason, timestamp });
+		await activitypub.out.flag(uid, {
+			flagId,
+			type,
+			targetId: id,
+			targetUid,
+			uid,
+			reason,
+			timestamp,
+		});
 	}
 
-	plugins.hooks.fire('action:flags.addReport', { flagId, type, id, uid, reason, timestamp });
+	plugins.hooks.fire('action:flags.addReport', {
+		flagId,
+		type,
+		id,
+		uid,
+		reason,
+		timestamp,
+	});
 };
 
 Flags.rescindReport = async (type, id, uid) => {
@@ -579,7 +762,10 @@ Flags.rescindReport = async (type, id, uid) => {
 		return true;
 	}
 
-	const flagId = await db.sortedSetScore('flags:hash', [type, id, uid].join(':'));
+	const flagId = await db.sortedSetScore(
+		'flags:hash',
+		[type, id, uid].join(':'),
+	);
 	const reports = await db.getSortedSetMembers(`flag:${flagId}:reports`);
 	let reason;
 	reports.forEach((payload) => {
@@ -653,16 +839,24 @@ Flags.canFlag = async function (type, id, uid, skipLimitCheck = false) {
 	const oneday = 24 * 60 * 60 * 1000;
 	const now = Date.now();
 	const [flagIds, canRead, isPrivileged] = await Promise.all([
-		db.getSortedSetRangeByScore(`flags:byReporter:${uid}`, 0, -1, now - oneday, '+inf'),
+		db.getSortedSetRangeByScore(
+			`flags:byReporter:${uid}`,
+			0,
+			-1,
+			now - oneday,
+			'+inf',
+		),
 		privileges.posts.can('topics:read', id, uid),
 		user.isPrivileged(uid),
 	]);
 	const allowedFlagsPerDay = meta.config[`flags:${type}FlagsPerDay`];
 	if (!isPrivileged && allowedFlagsPerDay > 0) {
-		const flagData = await db.getObjects(flagIds.map(id => `flag:${id}`));
-		const flagsOfType = flagData.filter(f => f && f.type === type);
+		const flagData = await db.getObjects(flagIds.map((id) => `flag:${id}`));
+		const flagsOfType = flagData.filter((f) => f && f.type === type);
 		if (allowedFlagsPerDay > 0 && flagsOfType.length > allowedFlagsPerDay) {
-			throw new Error(`[[error:too-many-${type}-flags-per-day, ${allowedFlagsPerDay}]]`);
+			throw new Error(
+				`[[error:too-many-${type}-flags-per-day, ${allowedFlagsPerDay}]]`,
+			);
 		}
 	}
 
@@ -717,7 +911,7 @@ Flags.targetExists = async function (type, id) {
 };
 
 Flags.targetFlagged = async function (type, id) {
-	return await db.sortedSetScore('flags:byTarget', [type, id].join(':')) >= 1;
+	return (await db.sortedSetScore('flags:byTarget', [type, id].join(':'))) >= 1;
 };
 
 Flags.getTargetUid = async function (type, id) {
@@ -735,7 +929,13 @@ Flags.getTargetCid = async function (type, id) {
 };
 
 Flags.update = async function (flagId, uid, changeset) {
-	const current = await db.getObjectFields(`flag:${flagId}`, ['uid', 'state', 'assignee', 'type', 'targetId']);
+	const current = await db.getObjectFields(`flag:${flagId}`, [
+		'uid',
+		'state',
+		'assignee',
+		'type',
+		'targetId',
+	]);
 	if (!current.type) {
 		return;
 	}
@@ -768,7 +968,10 @@ Flags.update = async function (flagId, uid, changeset) {
 	};
 
 	async function rescindNotifications(match) {
-		const nids = await db.getSortedSetScan({ key: 'notifications', match: `${match}*` });
+		const nids = await db.getSortedSetScan({
+			key: 'notifications',
+			match: `${match}*`,
+		});
 		return notifications.rescind(nids);
 	}
 
@@ -781,23 +984,41 @@ Flags.update = async function (flagId, uid, changeset) {
 			if (!Flags._states.has(changeset[prop])) {
 				delete changeset[prop];
 			} else {
-				tasks.push(db.sortedSetAdd(`flags:byState:${changeset[prop]}`, now, flagId));
-				tasks.push(db.sortedSetRemove(`flags:byState:${current[prop]}`, flagId));
-				if (changeset[prop] === 'resolved' && meta.config['flags:actionOnResolve'] === 'rescind') {
-					tasks.push(rescindNotifications(`flag:${current.type}:${current.targetId}`));
+				tasks.push(
+					db.sortedSetAdd(`flags:byState:${changeset[prop]}`, now, flagId),
+				);
+				tasks.push(
+					db.sortedSetRemove(`flags:byState:${current[prop]}`, flagId),
+				);
+				if (
+					changeset[prop] === 'resolved' &&
+					meta.config['flags:actionOnResolve'] === 'rescind'
+				) {
+					tasks.push(
+						rescindNotifications(`flag:${current.type}:${current.targetId}`),
+					);
 				}
-				if (changeset[prop] === 'rejected' && meta.config['flags:actionOnReject'] === 'rescind') {
-					tasks.push(rescindNotifications(`flag:${current.type}:${current.targetId}`));
+				if (
+					changeset[prop] === 'rejected' &&
+					meta.config['flags:actionOnReject'] === 'rescind'
+				) {
+					tasks.push(
+						rescindNotifications(`flag:${current.type}:${current.targetId}`),
+					);
 				}
 			}
 		} else if (prop === 'assignee') {
 			if (changeset[prop] === '') {
-				tasks.push(db.sortedSetRemove(`flags:byAssignee:${changeset[prop]}`, flagId));
-			/* eslint-disable-next-line */
-			} else if (!await isAssignable(parseInt(changeset[prop], 10))) {
+				tasks.push(
+					db.sortedSetRemove(`flags:byAssignee:${changeset[prop]}`, flagId),
+				);
+				/* eslint-disable-next-line */
+			} else if (!(await isAssignable(parseInt(changeset[prop], 10)))) {
 				delete changeset[prop];
 			} else {
-				tasks.push(db.sortedSetAdd(`flags:byAssignee:${changeset[prop]}`, now, flagId));
+				tasks.push(
+					db.sortedSetAdd(`flags:byAssignee:${changeset[prop]}`, now, flagId),
+				);
 				tasks.push(notifyAssignee(changeset[prop]));
 			}
 		}
@@ -811,7 +1032,11 @@ Flags.update = async function (flagId, uid, changeset) {
 	tasks.push(Flags.appendHistory(flagId, uid, changeset));
 	await Promise.all(tasks);
 
-	plugins.hooks.fire('action:flags.update', { flagId: flagId, changeset: changeset, uid: uid });
+	plugins.hooks.fire('action:flags.update', {
+		flagId: flagId,
+		changeset: changeset,
+		uid: uid,
+	});
 };
 
 Flags.resolveFlag = async function (type, id, uid) {
@@ -823,22 +1048,32 @@ Flags.resolveFlag = async function (type, id, uid) {
 
 Flags.resolveUserPostFlags = async function (uid, callerUid) {
 	if (meta.config['flags:autoResolveOnBan']) {
-		await batch.processSortedSet(`uid:${uid}:posts`, async (pids) => {
-			let postData = await posts.getPostsFields(pids, ['pid', 'flagId']);
-			postData = postData.filter(p => p && p.flagId && parseInt(p.flagId, 10));
-			for (const postObj of postData) {
-				// eslint-disable-next-line no-await-in-loop
-				await Flags.update(postObj.flagId, callerUid, { state: 'resolved' });
-			}
-		}, {
-			batch: 500,
-		});
+		await batch.processSortedSet(
+			`uid:${uid}:posts`,
+			async (pids) => {
+				let postData = await posts.getPostsFields(pids, ['pid', 'flagId']);
+				postData = postData.filter(
+					(p) => p && p.flagId && parseInt(p.flagId, 10),
+				);
+				for (const postObj of postData) {
+					// eslint-disable-next-line no-await-in-loop
+					await Flags.update(postObj.flagId, callerUid, { state: 'resolved' });
+				}
+			},
+			{
+				batch: 500,
+			},
+		);
 	}
 };
 
 Flags.getHistory = async function (flagId) {
 	const uids = [];
-	let history = await db.getSortedSetRevRangeWithScores(`flag:${flagId}:history`, 0, -1);
+	let history = await db.getSortedSetRevRangeWithScores(
+		`flag:${flagId}:history`,
+		0,
+		-1,
+	);
 	const targetUid = await db.getObjectField(`flag:${flagId}`, 'targetUid');
 
 	history = history.map((entry) => {
@@ -849,7 +1084,10 @@ Flags.getHistory = async function (flagId) {
 		// Deserialise changeset
 		const changeset = entry.value[1];
 		if (changeset.hasOwnProperty('state')) {
-			changeset.state = changeset.state === undefined ? '' : `[[flags:state-${changeset.state}]]`;
+			changeset.state =
+				changeset.state === undefined
+					? ''
+					: `[[flags:state-${changeset.state}]]`;
 		}
 		if (changeset.hasOwnProperty('report')) {
 			changeset.report = `[[flags:report-${changeset.report}]]`;
@@ -864,19 +1102,30 @@ Flags.getHistory = async function (flagId) {
 	});
 
 	// turn assignee uids into usernames
-	await Promise.all(history.map(async (entry) => {
-		if (entry.fields.hasOwnProperty('assignee')) {
-			entry.fields.assignee = await user.getUserField(entry.fields.assignee, 'username');
-		}
-	}));
+	await Promise.all(
+		history.map(async (entry) => {
+			if (entry.fields.hasOwnProperty('assignee')) {
+				entry.fields.assignee = await user.getUserField(
+					entry.fields.assignee,
+					'username',
+				);
+			}
+		}),
+	);
 
 	// Append ban history and username change data
 	history = await mergeBanHistory(history, targetUid, uids);
 	history = await mergeMuteHistory(history, targetUid, uids);
 	history = await mergeUsernameEmailChanges(history, targetUid, uids);
 
-	const userData = await user.getUsersFields(uids, ['username', 'userslug', 'picture']);
-	history.forEach((event, idx) => { event.user = userData[idx]; });
+	const userData = await user.getUsersFields(uids, [
+		'username',
+		'userslug',
+		'picture',
+	]);
+	history.forEach((event, idx) => {
+		event.user = userData[idx];
+	});
 
 	// Resort by date
 	history = history.sort((a, b) => b.datetime - a.datetime);
@@ -929,12 +1178,18 @@ Flags.notify = async function (flagObj, uid, notifySelf = false) {
 		]);
 
 		const modUids = await categories.getModeratorUids([cid]);
-		const titleEscaped = utils.decodeHTMLEntities(title).replace(/%/g, '&#37;').replace(/,/g, '&#44;');
+		const titleEscaped = utils
+			.decodeHTMLEntities(title)
+			.replace(/%/g, '&#37;')
+			.replace(/,/g, '&#44;');
 
 		notifObj = await notifications.create({
 			type: 'new-post-flag',
 			bodyShort: `[[notifications:user-flagged-post-in, ${displayname}, ${titleEscaped}]]`,
-			bodyLong: await plugins.hooks.fire('filter:parse.raw', String(flagObj.description || '')),
+			bodyLong: await plugins.hooks.fire(
+				'filter:parse.raw',
+				String(flagObj.description || ''),
+			),
 			pid: flagObj.targetId,
 			path: `/flags/${flagObj.flagId}`,
 			nid: `flag:post:${flagObj.targetId}:${uid}`,
@@ -944,11 +1199,17 @@ Flags.notify = async function (flagObj, uid, notifySelf = false) {
 		});
 		uids = uids.concat(modUids[0]);
 	} else if (flagObj.type === 'user') {
-		const targetDisplayname = flagObj.target && flagObj.target.displayname ? flagObj.target.displayname : '[[global:guest]]';
+		const targetDisplayname =
+			flagObj.target && flagObj.target.displayname
+				? flagObj.target.displayname
+				: '[[global:guest]]';
 		notifObj = await notifications.create({
 			type: 'new-user-flag',
 			bodyShort: `[[notifications:user-flagged-user, ${displayname}, ${targetDisplayname}]]`,
-			bodyLong: await plugins.hooks.fire('filter:parse.raw', String(flagObj.description || '')),
+			bodyLong: await plugins.hooks.fire(
+				'filter:parse.raw',
+				String(flagObj.description || ''),
+			),
 			path: `/flags/${flagObj.flagId}`,
 			nid: `flag:user:${flagObj.targetId}:${uid}`,
 			from: uid,
@@ -965,7 +1226,7 @@ Flags.notify = async function (flagObj, uid, notifySelf = false) {
 		to: uids,
 	});
 	if (!notifySelf) {
-		uids = uids.filter(_uid => parseInt(_uid, 10) !== parseInt(uid, 10));
+		uids = uids.filter((_uid) => parseInt(_uid, 10) !== parseInt(uid, 10));
 	}
 	await notifications.push(notifObj, uids);
 };
@@ -992,67 +1253,75 @@ async function mergeBanMuteHistory(history, uids, params) {
 	let recentObjs = await db.getSortedSetRevRange(params.set, 0, 19);
 	recentObjs = await db.getObjects(recentObjs);
 
-	return history.concat(recentObjs.reduce((memo, cur) => {
-		uids.push(cur.fromUid);
-		memo.push({
-			uid: cur.fromUid,
-			meta: [
-				{
-					key: params.label,
-					value: validator.escape(String(cur.reason || params.reasonDefault)),
-					labelClass: 'danger',
-				},
-				{
-					key: params.expiryKey,
-					value: new Date(parseInt(cur.expire, 10)).toISOString(),
-					labelClass: 'default',
-				},
-			],
-			datetime: parseInt(cur.timestamp, 10),
-			datetimeISO: utils.toISOString(parseInt(cur.timestamp, 10)),
-		});
+	return history.concat(
+		recentObjs.reduce((memo, cur) => {
+			uids.push(cur.fromUid);
+			memo.push({
+				uid: cur.fromUid,
+				meta: [
+					{
+						key: params.label,
+						value: validator.escape(String(cur.reason || params.reasonDefault)),
+						labelClass: 'danger',
+					},
+					{
+						key: params.expiryKey,
+						value: new Date(parseInt(cur.expire, 10)).toISOString(),
+						labelClass: 'default',
+					},
+				],
+				datetime: parseInt(cur.timestamp, 10),
+				datetimeISO: utils.toISOString(parseInt(cur.timestamp, 10)),
+			});
 
-		return memo;
-	}, []));
+			return memo;
+		}, []),
+	);
 }
 
 async function mergeUsernameEmailChanges(history, targetUid, uids) {
 	const usernameChanges = await user.getHistory(`user:${targetUid}:usernames`);
 	const emailChanges = await user.getHistory(`user:${targetUid}:emails`);
 
-	return history.concat(usernameChanges.reduce((memo, changeObj) => {
-		uids.push(targetUid);
-		memo.push({
-			uid: targetUid,
-			meta: [
-				{
-					key: '[[user:change-username]]',
-					value: changeObj.value,
-					labelClass: 'primary',
-				},
-			],
-			datetime: changeObj.timestamp,
-			datetimeISO: changeObj.timestampISO,
-		});
+	return history
+		.concat(
+			usernameChanges.reduce((memo, changeObj) => {
+				uids.push(targetUid);
+				memo.push({
+					uid: targetUid,
+					meta: [
+						{
+							key: '[[user:change-username]]',
+							value: changeObj.value,
+							labelClass: 'primary',
+						},
+					],
+					datetime: changeObj.timestamp,
+					datetimeISO: changeObj.timestampISO,
+				});
 
-		return memo;
-	}, [])).concat(emailChanges.reduce((memo, changeObj) => {
-		uids.push(targetUid);
-		memo.push({
-			uid: targetUid,
-			meta: [
-				{
-					key: '[[user:change-email]]',
-					value: changeObj.value,
-					labelClass: 'primary',
-				},
-			],
-			datetime: changeObj.timestamp,
-			datetimeISO: changeObj.timestampISO,
-		});
+				return memo;
+			}, []),
+		)
+		.concat(
+			emailChanges.reduce((memo, changeObj) => {
+				uids.push(targetUid);
+				memo.push({
+					uid: targetUid,
+					meta: [
+						{
+							key: '[[user:change-email]]',
+							value: changeObj.value,
+							labelClass: 'primary',
+						},
+					],
+					datetime: changeObj.timestamp,
+					datetimeISO: changeObj.timestampISO,
+				});
 
-		return memo;
-	}, []));
+				return memo;
+			}, []),
+		);
 }
 
 require('./promisify')(Flags);

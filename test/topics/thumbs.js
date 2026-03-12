@@ -35,11 +35,17 @@ describe('Topic thumbs', () => {
 		'https://example.org',
 	];
 
-	const relativeThumbPaths = thumbPaths.map(path => path.replace(nconf.get('upload_path'), ''));
+	const relativeThumbPaths = thumbPaths.map((path) =>
+		path.replace(nconf.get('upload_path'), ''),
+	);
 
 	function createFiles() {
-		fs.closeSync(fs.openSync(path.resolve(__dirname, '../uploads', thumbPaths[0]), 'w'));
-		fs.closeSync(fs.openSync(path.resolve(__dirname, '../uploads', thumbPaths[1]), 'w'));
+		fs.closeSync(
+			fs.openSync(path.resolve(__dirname, '../uploads', thumbPaths[0]), 'w'),
+		);
+		fs.closeSync(
+			fs.openSync(path.resolve(__dirname, '../uploads', thumbPaths[1]), 'w'),
+		);
 	}
 
 	before(async () => {
@@ -76,30 +82,40 @@ describe('Topic thumbs', () => {
 	});
 
 	it('should return bool for whether a thumb exists', async () => {
-		const exists = await topics.thumbs.exists(topicObj.topicData.tid, `${relativeThumbPaths[0]}`);
+		const exists = await topics.thumbs.exists(
+			topicObj.topicData.tid,
+			`${relativeThumbPaths[0]}`,
+		);
 		assert.strictEqual(exists, true);
 	});
 
 	describe('.get()', () => {
 		it('should return an array of thumbs', async () => {
 			const thumbs = await topics.thumbs.get(topicObj.topicData.tid);
-			assert.deepStrictEqual(thumbs, [{
-				id: String(topicObj.topicData.tid),
-				name: 'test.png',
-				path: `${relativeThumbPaths[0]}`,
-				url: `${nconf.get('relative_path')}${nconf.get('upload_url')}${relativeThumbPaths[0]}`,
-			}]);
-		});
-
-		it('should return an array of an array of thumbs if multiple tids are passed in', async () => {
-			const thumbs = await topics.thumbs.get([topicObj.topicData.tid, topicObj.topicData.tid + 1]);
 			assert.deepStrictEqual(thumbs, [
-				[{
+				{
 					id: String(topicObj.topicData.tid),
 					name: 'test.png',
 					path: `${relativeThumbPaths[0]}`,
 					url: `${nconf.get('relative_path')}${nconf.get('upload_url')}${relativeThumbPaths[0]}`,
-				}],
+				},
+			]);
+		});
+
+		it('should return an array of an array of thumbs if multiple tids are passed in', async () => {
+			const thumbs = await topics.thumbs.get([
+				topicObj.topicData.tid,
+				topicObj.topicData.tid + 1,
+			]);
+			assert.deepStrictEqual(thumbs, [
+				[
+					{
+						id: String(topicObj.topicData.tid),
+						name: 'test.png',
+						path: `${relativeThumbPaths[0]}`,
+						url: `${nconf.get('relative_path')}${nconf.get('upload_url')}${relativeThumbPaths[0]}`,
+					},
+				],
 				[],
 			]);
 		});
@@ -164,12 +180,12 @@ describe('Topic thumbs', () => {
 			assert.strictEqual(topicData.thumbs.indexOf(relativeThumbPaths[0]), 0);
 		});
 
-		it('should associate the thumbnail with that topic\'s main pid\'s uploads', async () => {
+		it("should associate the thumbnail with that topic's main pid's uploads", async () => {
 			const uploads = await posts.uploads.list(mainPid);
 			assert(uploads.includes(relativeThumbPaths[0]));
 		});
 
-		it('should maintain state in the topic\'s main pid\'s uploads if posts.uploads.sync() is called', async () => {
+		it("should maintain state in the topic's main pid's uploads if posts.uploads.sync() is called", async () => {
 			await posts.uploads.sync(mainPid);
 			const uploads = await posts.uploads.list(mainPid);
 			assert(uploads.includes(relativeThumbPaths[0]));
@@ -187,7 +203,7 @@ describe('Topic thumbs', () => {
 			assert.strictEqual(thumbs.includes(`/files/test.png`), false);
 		});
 
-		it('should no longer be associated with that topic\'s main pid\'s uploads', async () => {
+		it("should no longer be associated with that topic's main pid's uploads", async () => {
 			const mainPid = (await topics.getMainPids([1]))[0];
 			const uploads = await posts.uploads.list(mainPid);
 			assert(!uploads.includes(path.basename(relativeThumbPaths[0])));
@@ -199,11 +215,20 @@ describe('Topic thumbs', () => {
 		});
 
 		it('should decrement numThumbs if dissociated one by one', async () => {
-			await topics.thumbs.associate({ id: 1, path: `${nconf.get('relative_path')}${nconf.get('upload_url')}/files/test.png` });
-			await topics.thumbs.associate({ id: 1, path: `${nconf.get('relative_path')}${nconf.get('upload_url')}/files/test2.png` });
+			await topics.thumbs.associate({
+				id: 1,
+				path: `${nconf.get('relative_path')}${nconf.get('upload_url')}/files/test.png`,
+			});
+			await topics.thumbs.associate({
+				id: 1,
+				path: `${nconf.get('relative_path')}${nconf.get('upload_url')}/files/test2.png`,
+			});
 
 			await topics.thumbs.delete(1, [relativeThumbPaths[0]]);
-			let numThumbs = parseInt(await db.getObjectField('topic:1', 'numThumbs'), 10);
+			let numThumbs = parseInt(
+				await db.getObjectField('topic:1', 'numThumbs'),
+				10,
+			);
 			assert.strictEqual(numThumbs, 1);
 
 			await topics.thumbs.delete(1, [relativeThumbPaths[1]]);
@@ -240,7 +265,13 @@ describe('Topic thumbs', () => {
 		});
 
 		it('should succeed with a valid tid', async () => {
-			const { response } = await helpers.uploadFile(`${nconf.get('url')}/api/v3/topics/1/thumbs`, path.join(__dirname, '../files/test.png'), {}, adminJar, adminCSRF);
+			const { response } = await helpers.uploadFile(
+				`${nconf.get('url')}/api/v3/topics/1/thumbs`,
+				path.join(__dirname, '../files/test.png'),
+				{},
+				adminJar,
+				adminCSRF,
+			);
 			assert.strictEqual(response.statusCode, 200);
 		});
 
@@ -259,7 +290,7 @@ describe('Topic thumbs', () => {
 				path.join(__dirname, '../files/test.png'),
 				{},
 				adminJar,
-				adminCSRF
+				adminCSRF,
 			);
 			assert.strictEqual(response.statusCode, 200);
 
@@ -267,24 +298,48 @@ describe('Topic thumbs', () => {
 		});
 
 		it('should fail with a non-existant tid', async () => {
-			const { response } = await helpers.uploadFile(`${nconf.get('url')}/api/v3/topics/${Number.MAX_SAFE_INTEGER}/thumbs`, path.join(__dirname, '../files/test.png'), {}, adminJar, adminCSRF);
+			const { response } = await helpers.uploadFile(
+				`${nconf.get('url')}/api/v3/topics/${Number.MAX_SAFE_INTEGER}/thumbs`,
+				path.join(__dirname, '../files/test.png'),
+				{},
+				adminJar,
+				adminCSRF,
+			);
 			assert.strictEqual(response.statusCode, 404);
 		});
 
 		it('should fail when garbage is passed in', async () => {
-			const { response } = await helpers.uploadFile(`${nconf.get('url')}/api/v3/topics/abracadabra/thumbs`, path.join(__dirname, '../files/test.png'), {}, adminJar, adminCSRF);
+			const { response } = await helpers.uploadFile(
+				`${nconf.get('url')}/api/v3/topics/abracadabra/thumbs`,
+				path.join(__dirname, '../files/test.png'),
+				{},
+				adminJar,
+				adminCSRF,
+			);
 			assert.strictEqual(response.statusCode, 404);
 		});
 
 		it('should fail when calling user cannot edit the tid', async () => {
-			const { response } = await helpers.uploadFile(`${nconf.get('url')}/api/v3/topics/2/thumbs`, path.join(__dirname, '../files/test.png'), {}, fooJar, fooCSRF);
+			const { response } = await helpers.uploadFile(
+				`${nconf.get('url')}/api/v3/topics/2/thumbs`,
+				path.join(__dirname, '../files/test.png'),
+				{},
+				fooJar,
+				fooCSRF,
+			);
 			assert.strictEqual(response.statusCode, 403);
 		});
 
 		it('should fail if thumbnails are not enabled', async () => {
 			meta.config.allowTopicsThumbnail = 0;
 
-			const { response, body } = await helpers.uploadFile(`${nconf.get('url')}/api/v3/topics/1/thumbs`, path.join(__dirname, '../files/test.png'), {}, adminJar, adminCSRF);
+			const { response, body } = await helpers.uploadFile(
+				`${nconf.get('url')}/api/v3/topics/1/thumbs`,
+				path.join(__dirname, '../files/test.png'),
+				{},
+				adminJar,
+				adminCSRF,
+			);
 			assert.strictEqual(response.statusCode, 503);
 			assert(body && body.status);
 			assert.strictEqual(body.status.message, 'Topic thumbnails are disabled.');
@@ -293,7 +348,13 @@ describe('Topic thumbs', () => {
 		it('should fail if file is not image', async () => {
 			meta.config.allowTopicsThumbnail = 1;
 
-			const { response, body } = await helpers.uploadFile(`${nconf.get('url')}/api/v3/topics/1/thumbs`, path.join(__dirname, '../files/503.html'), {}, adminJar, adminCSRF);
+			const { response, body } = await helpers.uploadFile(
+				`${nconf.get('url')}/api/v3/topics/1/thumbs`,
+				path.join(__dirname, '../files/503.html'),
+				{},
+				adminJar,
+				adminCSRF,
+			);
 			assert.strictEqual(response.statusCode, 500);
 			assert(body && body.status);
 			assert.strictEqual(body.status.message, 'Invalid File');
@@ -310,7 +371,6 @@ describe('Topic thumbs', () => {
 				title: 'Test Topic Title',
 				content: 'The content of test topic',
 			});
-
 
 			await topics.thumbs.associate({ id: topicObj.tid, path: thumbPaths[0] });
 			await topics.thumbs.associate({ id: topicObj.tid, path: thumbPaths[1] });

@@ -1,37 +1,50 @@
 'use strict';
 
 define('topicThumbs', [
-	'api', 'bootbox', 'alerts', 'uploader', 'benchpress', 'translator', 'jquery-ui/widgets/sortable',
+	'api',
+	'bootbox',
+	'alerts',
+	'uploader',
+	'benchpress',
+	'translator',
+	'jquery-ui/widgets/sortable',
 ], function (api, bootbox, alerts, uploader, Benchpress, translator) {
 	const Thumbs = {};
 
-	Thumbs.get = id => api.get(`/topics/${id}/thumbs`, { thumbsOnly: 1 });
+	Thumbs.get = (id) => api.get(`/topics/${id}/thumbs`, { thumbsOnly: 1 });
 
-	Thumbs.delete = (id, path) => api.del(`/topics/${id}/thumbs`, {
-		path: path,
-	});
+	Thumbs.delete = (id, path) =>
+		api.del(`/topics/${id}/thumbs`, {
+			path: path,
+		});
 
 	Thumbs.updateTopicThumbs = async (tid) => {
 		const thumbs = await Thumbs.get(tid);
-		const html = await app.parseAndTranslate('partials/topic/thumbs', { thumbs });
+		const html = await app.parseAndTranslate('partials/topic/thumbs', {
+			thumbs,
+		});
 		$('[component="topic/thumb/list"]').html(html);
 	};
 
 	Thumbs.deleteAll = (id) => {
 		Thumbs.get(id).then((thumbs) => {
-			Promise.all(thumbs.map(thumb => Thumbs.delete(id, thumb.url)));
+			Promise.all(thumbs.map((thumb) => Thumbs.delete(id, thumb.url)));
 		});
 	};
 
-	Thumbs.upload = () => new Promise((resolve) => {
-		uploader.show({
-			title: '[[topic:composer.thumb-title]]',
-			method: 'put',
-			route: config.relative_path + `/api/topic/thumb/upload`,
-		}, function (url) {
-			resolve(url);
+	Thumbs.upload = () =>
+		new Promise((resolve) => {
+			uploader.show(
+				{
+					title: '[[topic:composer.thumb-title]]',
+					method: 'put',
+					route: config.relative_path + `/api/topic/thumb/upload`,
+				},
+				function (url) {
+					resolve(url);
+				},
+			);
 		});
-	});
 
 	Thumbs.modal = {};
 
@@ -55,17 +68,21 @@ define('topicThumbs', [
 						backdrop: true,
 						buttons: {
 							add: {
-								label: '<i class="fa fa-plus"></i> [[modules:thumbs.modal.add]]',
+								label:
+									'<i class="fa fa-plus"></i> [[modules:thumbs.modal.add]]',
 								className: 'btn-success',
 								callback: () => {
 									Thumbs.upload().then((thumbUrl) => {
 										postData.thumbs.push(
-											thumbUrl.replace(new RegExp(`^${config.upload_url}`), '')
+											thumbUrl.replace(new RegExp(`^${config.upload_url}`), ''),
 										);
 
 										Thumbs.modal.open({ ...payload, modal });
 										require(['composer'], (composer) => {
-											composer.updateThumbCount(id, $(`[component="composer"][data-uuid="${id}"]`));
+											composer.updateThumbCount(
+												id,
+												$(`[component="composer"][data-uuid="${id}"]`),
+											);
 											resolve();
 										});
 									});
@@ -94,13 +111,18 @@ define('topicThumbs', [
 					if (!ok) {
 						return;
 					}
-					const path = ev.target.closest('[data-path]').getAttribute('data-path');
+					const path = ev.target
+						.closest('[data-path]')
+						.getAttribute('data-path');
 					const postData = payload.postData;
 					if (postData && postData.thumbs && postData.thumbs.includes(path)) {
-						postData.thumbs = postData.thumbs.filter(thumb => thumb !== path);
+						postData.thumbs = postData.thumbs.filter((thumb) => thumb !== path);
 						Thumbs.modal.open(payload);
 						require(['composer'], (composer) => {
-							composer.updateThumbCount(uuid, $(`[component="composer"][data-uuid="${uuid}"]`));
+							composer.updateThumbCount(
+								uuid,
+								$(`[component="composer"][data-uuid="${uuid}"]`),
+							);
 						});
 					}
 				});
@@ -119,7 +141,7 @@ define('topicThumbs', [
 				const newOrder = [];
 				selectorEl.find('[data-path]').each(function () {
 					const path = $(this).attr('data-path');
-					const thumb = thumbs.find(t => t === path);
+					const thumb = thumbs.find((t) => t === path);
 					if (thumb) {
 						newOrder.push(thumb);
 					}

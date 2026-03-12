@@ -29,7 +29,9 @@ describe('Crossposting (& related logic)', () => {
 		let uid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 			const { topicData } = await topics.post({
 				uid,
@@ -40,9 +42,15 @@ describe('Crossposting (& related logic)', () => {
 			tid = topicData.tid;
 
 			// Add topic to another category's zset
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
-			await db.sortedSetAdd(`cid:${crosspostCategory.cid}:tids`, topicData.timestamp, tid);
+			await db.sortedSetAdd(
+				`cid:${crosspostCategory.cid}:tids`,
+				topicData.timestamp,
+				tid,
+			);
 		});
 
 		it('should contain the topic in both categories when requested', async () => {
@@ -71,8 +79,12 @@ describe('Crossposting (& related logic)', () => {
 		let uid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 			const { topicData } = await topics.post({
@@ -85,10 +97,9 @@ describe('Crossposting (& related logic)', () => {
 		});
 
 		it('should not allow a spider (uid -1) to crosspost', async () => {
-			await assert.rejects(
-				topics.crossposts.add(tid, cid2, -1),
-				{ message: '[[error:invalid-uid]]' }
-			);
+			await assert.rejects(topics.crossposts.add(tid, cid2, -1), {
+				message: '[[error:invalid-uid]]',
+			});
 		});
 
 		it('should successfully crosspost to another cid', async () => {
@@ -98,15 +109,18 @@ describe('Crossposting (& related logic)', () => {
 			assert.strictEqual(crossposts.length, 1);
 
 			const actual = crossposts[0];
-			assert.deepStrictEqual({
-				uid: actual.uid,
-				tid: actual.tid,
-				cid: actual.cid,
-			}, {
-				uid,
-				tid,
-				cid: cid2,
-			});
+			assert.deepStrictEqual(
+				{
+					uid: actual.uid,
+					tid: actual.tid,
+					cid: actual.cid,
+				},
+				{
+					uid,
+					tid,
+					cid: cid2,
+				},
+			);
 		});
 
 		it('should show the tid in both categories when requested', async () => {
@@ -128,10 +142,9 @@ describe('Crossposting (& related logic)', () => {
 		});
 
 		it('should throw on cross-posting again when already cross-posted', async () => {
-			await assert.rejects(
-				topics.crossposts.add(tid, cid2, uid),
-				{ message: '[[error:topic-already-crossposted]]' },
-			);
+			await assert.rejects(topics.crossposts.add(tid, cid2, uid), {
+				message: '[[error:topic-already-crossposted]]',
+			});
 		});
 	});
 
@@ -142,8 +155,12 @@ describe('Crossposting (& related logic)', () => {
 		let uid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 			const { topicData } = await topics.post({
@@ -158,7 +175,9 @@ describe('Crossposting (& related logic)', () => {
 		});
 
 		it('should not let another user uncrosspost', async () => {
-			const uid2 = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			const uid2 = await user.create({
+				username: utils.generateUUID().slice(0, 8),
+			});
 			assert.rejects(
 				topics.crossposts.remove(tid, cid2, uid2),
 				'[[error:invalid-data]]',
@@ -199,11 +218,17 @@ describe('Crossposting (& related logic)', () => {
 		let privUid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
-			privUid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			privUid = await user.create({
+				username: utils.generateUUID().slice(0, 8),
+			});
 			await groups.join('administrators', privUid);
 
 			const { topicData } = await topics.post({
@@ -233,11 +258,17 @@ describe('Crossposting (& related logic)', () => {
 		let privUid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
-			privUid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			privUid = await user.create({
+				username: utils.generateUUID().slice(0, 8),
+			});
 			await groups.join('Global Moderators', privUid);
 
 			const { topicData } = await topics.post({
@@ -267,11 +298,17 @@ describe('Crossposting (& related logic)', () => {
 		let privUid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
-			privUid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			privUid = await user.create({
+				username: utils.generateUUID().slice(0, 8),
+			});
 
 			const { topicData } = await topics.post({
 				uid,
@@ -308,8 +345,12 @@ describe('Crossposting (& related logic)', () => {
 		let uid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 			const { topicData } = await topics.post({
@@ -338,8 +379,12 @@ describe('Crossposting (& related logic)', () => {
 		let uid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			const crosspostCategory = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			});
 			cid2 = crosspostCategory.cid;
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 			const { topicData } = await topics.post({
@@ -370,7 +415,9 @@ describe('Crossposting (& related logic)', () => {
 		const helpers = require('../activitypub/helpers');
 
 		before(async () => {
-			({ cid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			({ cid } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
 			({ id: remoteCid } = helpers.mocks.group());
 			({ id: pid, note: post } = helpers.mocks.note({
 				audience: [remoteCid],
@@ -380,7 +427,11 @@ describe('Crossposting (& related logic)', () => {
 			const timestamp = Date.now();
 			await Promise.all([
 				db.sortedSetAdd(`cid:${cid}:following`, timestamp, remoteCid),
-				db.sortedSetAdd(`followersRemote:${remoteCid}`, timestamp, `cid|${cid}`),
+				db.sortedSetAdd(
+					`followersRemote:${remoteCid}`,
+					timestamp,
+					`cid|${cid}`,
+				),
 			]);
 		});
 
@@ -398,15 +449,18 @@ describe('Crossposting (& related logic)', () => {
 			assert.strictEqual(crossposts.length, 1);
 
 			const actual = crossposts[0];
-			assert.deepStrictEqual({
-				uid: actual.uid,
-				tid: actual.tid,
-				cid: actual.cid,
-			}, {
-				uid: 0,
-				tid,
-				cid: cid,
-			});
+			assert.deepStrictEqual(
+				{
+					uid: actual.uid,
+					tid: actual.tid,
+					cid: actual.cid,
+				},
+				{
+					uid: 0,
+					tid,
+					cid: cid,
+				},
+			);
 		});
 	});
 
@@ -420,7 +474,9 @@ describe('Crossposting (& related logic)', () => {
 
 		before(async () => {
 			const preferredUsername = utils.generateUUID().slice(0, 8);
-			({ cid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			({ cid } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
 			({ id: remoteCid } = helpers.mocks.group({
 				preferredUsername,
 			}));
@@ -445,15 +501,18 @@ describe('Crossposting (& related logic)', () => {
 			assert.strictEqual(crossposts.length, 1);
 
 			const actual = crossposts[0];
-			assert.deepStrictEqual({
-				uid: actual.uid,
-				tid: actual.tid,
-				cid: actual.cid,
-			}, {
-				uid: 0,
-				tid,
-				cid: cid,
-			});
+			assert.deepStrictEqual(
+				{
+					uid: actual.uid,
+					tid: actual.tid,
+					cid: actual.cid,
+				},
+				{
+					uid: 0,
+					tid,
+					cid: cid,
+				},
+			);
 		});
 	});
 
@@ -468,8 +527,12 @@ describe('Crossposting (& related logic)', () => {
 			const helpers = require('../activitypub/helpers');
 
 			before(async () => {
-				({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-				const crosspostCategory = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+				({ cid: cid1 } = await categories.create({
+					name: utils.generateUUID().slice(0, 8),
+				}));
+				const crosspostCategory = await categories.create({
+					name: utils.generateUUID().slice(0, 8),
+				});
 				cid2 = crosspostCategory.cid;
 				uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 				const { topicData } = await topics.post({
@@ -479,19 +542,20 @@ describe('Crossposting (& related logic)', () => {
 					content: utils.generateUUID(),
 				});
 				tid = topicData.tid;
-				pid = topicData.mainPid,
-
-				// Add some remote followers
-				await Promise.all([cid1, cid2].map(async (cid) => {
-					const {activity} = helpers.mocks.follow({
-						object: {
-							id: `${nconf.get('url')}/category/${cid}`,
-						},
-					});
-					await activitypub.inbox.follow({
-						body: activity,
-					});
-				}));
+				((pid = topicData.mainPid),
+					// Add some remote followers
+					await Promise.all(
+						[cid1, cid2].map(async (cid) => {
+							const { activity } = helpers.mocks.follow({
+								object: {
+									id: `${nconf.get('url')}/category/${cid}`,
+								},
+							});
+							await activitypub.inbox.follow({
+								body: activity,
+							});
+						}),
+					));
 
 				activitypub._sent.clear();
 			});
@@ -523,15 +587,18 @@ describe('Crossposting (& related logic)', () => {
 				assert.strictEqual(activitypub._sent.size, 1);
 
 				const actual = Array.from(activitypub._sent).pop()[1];
-				assert.deepStrictEqual({
-					type: actual.payload.type,
-					actor: actual.payload.actor,
-					object: actual.payload.object,
-				}, {
-					type: 'Announce',
-					actor: `${nconf.get('url')}/category/${cid1}`,
-					object: activity,
-				});
+				assert.deepStrictEqual(
+					{
+						type: actual.payload.type,
+						actor: actual.payload.actor,
+						object: actual.payload.object,
+					},
+					{
+						type: 'Announce',
+						actor: `${nconf.get('url')}/category/${cid1}`,
+						object: activity,
+					},
+				);
 			});
 
 			it('should only federate an Announce on a remote like from the canonical cid', async () => {
@@ -545,15 +612,18 @@ describe('Crossposting (& related logic)', () => {
 				assert.strictEqual(activitypub._sent.size, 1);
 
 				const actual = Array.from(activitypub._sent).pop()[1];
-				assert.deepStrictEqual({
-					type: actual.payload.type,
-					actor: actual.payload.actor,
-					object: actual.payload.object,
-				}, {
-					type: 'Announce',
-					actor: `${nconf.get('url')}/category/${cid1}`,
-					object: body,
-				});
+				assert.deepStrictEqual(
+					{
+						type: actual.payload.type,
+						actor: actual.payload.actor,
+						object: actual.payload.object,
+					},
+					{
+						type: 'Announce',
+						actor: `${nconf.get('url')}/category/${cid1}`,
+						object: body,
+					},
+				);
 			});
 		});
 
@@ -569,11 +639,16 @@ describe('Crossposting (& related logic)', () => {
 			before(async () => {
 				({ id: remoteCid } = helpers.mocks.group());
 				await activitypub.actors.assertGroup(remoteCid);
-				({ cid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+				({ cid } = await categories.create({
+					name: utils.generateUUID().slice(0, 8),
+				}));
 				uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 
 				({ id: pid } = helpers.mocks.note());
-				await activitypub.notes.assert(0, pid, { skipChecks: 1, cid: remoteCid });
+				await activitypub.notes.assert(0, pid, {
+					skipChecks: 1,
+					cid: remoteCid,
+				});
 
 				tid = await posts.getPostField(pid, 'tid');
 

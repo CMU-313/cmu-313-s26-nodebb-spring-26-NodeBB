@@ -35,15 +35,21 @@ describe('Outbound activities module', () => {
 			//  assert.strictEqual(this.payload.type, 'Announce');
 			// });
 
-			it('should contain the main post\'s pid in object', function () {
+			it("should contain the main post's pid in object", function () {
 				assert.strictEqual(this.payload.object, this.pid);
 			});
 
 			it('should have actor as the calling user or category as appropriate', function () {
 				if (this.uid) {
-					assert.strictEqual(this.payload.actor, `${nconf.get('url')}/uid/${this.uid}`);
+					assert.strictEqual(
+						this.payload.actor,
+						`${nconf.get('url')}/uid/${this.uid}`,
+					);
 				} else {
-					assert.strictEqual(this.payload.actor, `${nconf.get('url')}/category/${this.cid}`);
+					assert.strictEqual(
+						this.payload.actor,
+						`${nconf.get('url')}/category/${this.cid}`,
+					);
 				}
 			});
 		}
@@ -66,8 +72,12 @@ describe('Outbound activities module', () => {
 
 			commonTests();
 
-			it('should include the category\'s followers collection in cc', function () {
-				assert(this.payload.cc.includes(`${nconf.get('url')}/category/${this.cid}/followers`));
+			it("should include the category's followers collection in cc", function () {
+				assert(
+					this.payload.cc.includes(
+						`${nconf.get('url')}/category/${this.cid}/followers`,
+					),
+				);
 			});
 
 			it('should include the author in cc', function () {
@@ -81,10 +91,13 @@ describe('Outbound activities module', () => {
 
 		describe('.topic() (local topic; by cid)', () => {
 			before(async function () {
-				const uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				const uid = await user.create({
+					username: utils.generateUUID().slice(0, 10),
+				});
 				const { cid } = await categories.create({ name: utils.generateUUID() });
 				const { postData, topicData } = await topics.post({
-					cid, uid,
+					cid,
+					uid,
 					title: utils.generateUUID(),
 					content: utils.generateUUID(),
 				});
@@ -101,15 +114,20 @@ describe('Outbound activities module', () => {
 
 			commonTests();
 
-			it('should include the topic\'s mainPid in object', async function () {
+			it("should include the topic's mainPid in object", async function () {
 				const mainPid = await topics.getTopicField(this.tid, 'mainPid');
-				assert.strictEqual(this.payload.object, `${nconf.get('url')}/post/${mainPid}`);
+				assert.strictEqual(
+					this.payload.object,
+					`${nconf.get('url')}/post/${mainPid}`,
+				);
 			});
 		});
 
 		describe('.topic() (remote topic; by uid)', () => {
 			before(async function () {
-				const uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				const uid = await user.create({
+					username: utils.generateUUID().slice(0, 10),
+				});
 				const { id: pid, note } = helpers.mocks.note();
 
 				await activitypub.notes.assert(0, pid, { skipChecks: 1 });
@@ -129,10 +147,13 @@ describe('Outbound activities module', () => {
 
 		describe('.topic() (local topic; by uid)', () => {
 			before(async function () {
-				const uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				const uid = await user.create({
+					username: utils.generateUUID().slice(0, 10),
+				});
 				const { cid } = await categories.create({ name: utils.generateUUID() });
 				const { postData, topicData } = await topics.post({
-					cid, uid,
+					cid,
+					uid,
 					title: utils.generateUUID(),
 					content: utils.generateUUID(),
 				});

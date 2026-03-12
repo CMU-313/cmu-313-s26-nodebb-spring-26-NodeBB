@@ -1,6 +1,5 @@
 'use strict';
 
-
 const db = require('../../database');
 const user = require('../../user');
 const batch = require('../../batch');
@@ -16,17 +15,21 @@ module.exports = {
 		for (let i = 1; i < progress.total; i += 1) {
 			allUids.push(i);
 		}
-		await batch.processArray(allUids, async (uids) => {
-			const exists = await user.exists(uids);
-			const missingUids = uids.filter((uid, index) => !exists[index]);
-			const keysToDelete = [
-				...missingUids.map(uid => `user:${uid}:usernames`),
-				...missingUids.map(uid => `user:${uid}:emails`),
-			];
-			await db.deleteAll(keysToDelete);
-			progress.incr(uids.length);
-		}, {
-			batch: 500,
-		});
+		await batch.processArray(
+			allUids,
+			async (uids) => {
+				const exists = await user.exists(uids);
+				const missingUids = uids.filter((uid, index) => !exists[index]);
+				const keysToDelete = [
+					...missingUids.map((uid) => `user:${uid}:usernames`),
+					...missingUids.map((uid) => `user:${uid}:emails`),
+				];
+				await db.deleteAll(keysToDelete);
+				progress.incr(uids.length);
+			},
+			{
+				batch: 500,
+			},
+		);
 	},
 };

@@ -10,21 +10,30 @@ module.exports = {
 		const { progress } = this;
 		progress.total = await db.sortedSetCard('topics:tid');
 
-		await batch.processSortedSet('topics:tid', async (tids) => {
-			const topicData = await db.getObjectsFields(
-				tids.map(tid => `topic:${tid}`), ['tid', 'cid', 'timestamp', 'lastposttime']
-			);
-			const bulkAdd = [];
-			topicData.forEach((data) => {
-				if (data && data.cid && data.tid) {
-					const timestamp = data.lastposttime || data.timestamp || Date.now();
-					bulkAdd.push([`cid:${data.cid}:tids:lastposttime`, timestamp, data.tid]);
-				}
-			});
-			await db.sortedSetAddBulk(bulkAdd);
-			progress.incr(tids.length);
-		}, {
-			batch: 500,
-		});
+		await batch.processSortedSet(
+			'topics:tid',
+			async (tids) => {
+				const topicData = await db.getObjectsFields(
+					tids.map((tid) => `topic:${tid}`),
+					['tid', 'cid', 'timestamp', 'lastposttime'],
+				);
+				const bulkAdd = [];
+				topicData.forEach((data) => {
+					if (data && data.cid && data.tid) {
+						const timestamp = data.lastposttime || data.timestamp || Date.now();
+						bulkAdd.push([
+							`cid:${data.cid}:tids:lastposttime`,
+							timestamp,
+							data.tid,
+						]);
+					}
+				});
+				await db.sortedSetAddBulk(bulkAdd);
+				progress.incr(tids.length);
+			},
+			{
+				batch: 500,
+			},
+		);
 	},
 };

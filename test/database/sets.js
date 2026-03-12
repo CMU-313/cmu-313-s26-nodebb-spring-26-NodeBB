@@ -1,6 +1,5 @@
 'use strict';
 
-
 const async = require('async');
 const assert = require('assert');
 const db = require('../mocks/databasemock');
@@ -90,9 +89,16 @@ describe('Set methods', () => {
 		});
 
 		it('should add the values to each set', async () => {
-			await db.setsAdd(['saddarray1', 'saddarray2', 'saddarray3'], ['v1', 'v2', 'v3']);
-			const data = await db.getSetsMembers(['saddarray1', 'saddarray2', 'saddarray3']);
-			data.forEach(members => members.sort());
+			await db.setsAdd(
+				['saddarray1', 'saddarray2', 'saddarray3'],
+				['v1', 'v2', 'v3'],
+			);
+			const data = await db.getSetsMembers([
+				'saddarray1',
+				'saddarray2',
+				'saddarray3',
+			]);
+			data.forEach((members) => members.sort());
 			assert.deepStrictEqual(data, [
 				['v1', 'v2', 'v3'],
 				['v1', 'v2', 'v3'],
@@ -168,13 +174,17 @@ describe('Set methods', () => {
 		});
 
 		it('should return an array of booleans', (done) => {
-			db.isSetMembers('testSet4', ['1', '2', '10', '3'], function (err, members) {
-				assert.equal(err, null);
-				assert.equal(arguments.length, 2);
-				assert.equal(Array.isArray(members), true);
-				assert.deepEqual(members, [true, true, false, true]);
-				done();
-			});
+			db.isSetMembers(
+				'testSet4',
+				['1', '2', '10', '3'],
+				function (err, members) {
+					assert.equal(err, null);
+					assert.equal(arguments.length, 2);
+					assert.equal(Array.isArray(members), true);
+					assert.deepEqual(members, [true, true, false, true]);
+					done();
+				},
+			);
 		});
 	});
 
@@ -184,13 +194,17 @@ describe('Set methods', () => {
 		});
 
 		it('should return an array of booleans', (done) => {
-			db.isMemberOfSets(['set1', 'testSet1', 'set2', 'doesnotexist'], 'value', function (err, members) {
-				assert.equal(err, null);
-				assert.equal(arguments.length, 2);
-				assert.equal(Array.isArray(members), true);
-				assert.deepEqual(members, [true, false, true, false]);
-				done();
-			});
+			db.isMemberOfSets(
+				['set1', 'testSet1', 'set2', 'doesnotexist'],
+				'value',
+				function (err, members) {
+					assert.equal(err, null);
+					assert.equal(arguments.length, 2);
+					assert.equal(Array.isArray(members), true);
+					assert.deepEqual(members, [true, false, true, false]);
+					done();
+				},
+			);
 		});
 	});
 
@@ -219,21 +233,27 @@ describe('Set methods', () => {
 
 	describe('setsCount()', () => {
 		before((done) => {
-			async.parallel([
-				async.apply(db.setAdd, 'set5', [1, 2, 3, 4, 5]),
-				async.apply(db.setAdd, 'set6', 1),
-				async.apply(db.setAdd, 'set7', 2),
-			], done);
+			async.parallel(
+				[
+					async.apply(db.setAdd, 'set5', [1, 2, 3, 4, 5]),
+					async.apply(db.setAdd, 'set6', 1),
+					async.apply(db.setAdd, 'set7', 2),
+				],
+				done,
+			);
 		});
 
 		it('should return the element count of sets', (done) => {
-			db.setsCount(['set5', 'set6', 'set7', 'doesnotexist'], function (err, counts) {
-				assert.equal(err, null);
-				assert.equal(arguments.length, 2);
-				assert.equal(Array.isArray(counts), true);
-				assert.deepEqual(counts, [5, 1, 1, 0]);
-				done();
-			});
+			db.setsCount(
+				['set5', 'set6', 'set7', 'doesnotexist'],
+				function (err, counts) {
+					assert.equal(err, null);
+					assert.equal(arguments.length, 2);
+					assert.equal(Array.isArray(counts), true);
+					assert.deepEqual(counts, [5, 1, 1, 0]);
+					done();
+				},
+			);
 		});
 	});
 
@@ -258,9 +278,15 @@ describe('Set methods', () => {
 		it('should remove multiple values from multiple keys', async () => {
 			await db.setAdd('multiSetTest1', ['one', 'two', 'three', 'four']);
 			await db.setAdd('multiSetTest2', ['three', 'four', 'five', 'six']);
-			await db.setRemove(['multiSetTest1', 'multiSetTest2'], ['three', 'four', 'five', 'doesnt exist']);
+			await db.setRemove(
+				['multiSetTest1', 'multiSetTest2'],
+				['three', 'four', 'five', 'doesnt exist'],
+			);
 
-			const members = await db.getSetsMembers(['multiSetTest1', 'multiSetTest2']);
+			const members = await db.getSetsMembers([
+				'multiSetTest1',
+				'multiSetTest2',
+			]);
 			assert.equal(members[0].length, 2);
 			assert.equal(members[1].length, 1);
 			assert(members[0].includes('one'));

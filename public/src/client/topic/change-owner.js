@@ -1,6 +1,5 @@
 'use strict';
 
-
 define('forum/topic/change-owner', [
 	'postSelect',
 	'autocomplete',
@@ -38,23 +37,36 @@ define('forum/topic/change-owner', [
 				changeOwner();
 			});
 
-			autocomplete.user(modal.find('#username'), { filters: ['notbanned'] }, function (ev, ui) {
-				toUid = ui.item.user.uid;
-				checkButtonEnable();
-			});
+			autocomplete.user(
+				modal.find('#username'),
+				{ filters: ['notbanned'] },
+				function (ev, ui) {
+					toUid = ui.item.user.uid;
+					checkButtonEnable();
+				},
+			);
 		});
 	};
 
 	function showPostsSelected() {
 		if (postSelect.pids.length) {
-			modal.find('#pids').translateHtml('[[topic:fork-pid-count, ' + postSelect.pids.length + ']]');
+			modal
+				.find('#pids')
+				.translateHtml(
+					'[[topic:fork-pid-count, ' + postSelect.pids.length + ']]',
+				);
 		} else {
 			modal.find('#pids').translateHtml('[[topic:fork-no-pids]]');
 		}
 	}
 
 	function checkButtonEnable() {
-		if (toUid && modal.find('#username').length && modal.find('#username').val().length && postSelect.pids.length) {
+		if (
+			toUid &&
+			modal.find('#username').length &&
+			modal.find('#username').val().length &&
+			postSelect.pids.length
+		) {
 			commit.removeAttr('disabled');
 		} else {
 			commit.attr('disabled', true);
@@ -71,11 +83,14 @@ define('forum/topic/change-owner', [
 			return;
 		}
 
-		api.post('/posts/owner', { pids: postSelect.pids, uid: toUid}).then(() => {
-			ajaxify.go(`/post/${postSelect.pids[0]}`);
+		api
+			.post('/posts/owner', { pids: postSelect.pids, uid: toUid })
+			.then(() => {
+				ajaxify.go(`/post/${postSelect.pids[0]}`);
 
-			closeModal();
-		}).catch(alerts.error);
+				closeModal();
+			})
+			.catch(alerts.error);
 	}
 
 	function closeModal() {

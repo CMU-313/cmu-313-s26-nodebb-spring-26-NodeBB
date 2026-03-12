@@ -1,8 +1,10 @@
-@use "pkg:@fontsource-utils/scss" as fontsource;
-@use "pkg:@fontsource/inter/scss" as inter;
-@use "pkg:@fontsource/poppins/scss" as poppins;
+@use 'pkg:@fontsource-utils/scss' as fontsource;
+@use 'pkg:@fontsource/inter/scss' as inter;
+@use 'pkg:@fontsource/poppins/scss' as poppins;
 
-$weights: $font-weight-light, $font-weight-normal, $font-weight-semibold, $font-weight-bold;
+$weights:
+  $font-weight-light, $font-weight-normal, $font-weight-semibold,
+  $font-weight-bold;
 $subsets: (latin, latin-ext);
 
 @include fontsource.faces(
@@ -10,7 +12,7 @@ $subsets: (latin, latin-ext);
   $subsets: $subsets,
   $weights: $weights,
   $styles: all,
-  $directory: "./plugins/core/inter"
+  $directory: './plugins/core/inter'
 );
 
 @include fontsource.faces(
@@ -18,9 +20,15 @@ $subsets: (latin, latin-ext);
   $subsets: $subsets,
   $weights: $weights,
   $styles: all,
-  $directory: "./plugins/core/poppins"
+  $directory: './plugins/core/poppins'
 );
 
-.ff-base { font-family: $font-family-base !important; }
-.ff-sans { font-family: $font-family-sans-serif !important; }
-.ff-secondary {	font-family: $font-family-secondary; }
+.ff-base {
+  font-family: $font-family-base !important;
+}
+.ff-sans {
+  font-family: $font-family-sans-serif !important;
+}
+.ff-secondary {
+  font-family: $font-family-secondary;
+}

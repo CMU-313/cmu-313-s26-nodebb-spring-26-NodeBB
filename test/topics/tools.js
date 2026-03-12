@@ -17,8 +17,12 @@ describe('Topic tools', () => {
 		let uid;
 
 		before(async () => {
-			({ cid: cid1 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
-			({ cid: cid2 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			({ cid: cid1 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
+			({ cid: cid2 } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
 
 			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
 			const { topicData } = await topics.post({
@@ -71,12 +75,16 @@ describe('Topic tools', () => {
 		before(async () => {
 			const helpers = require('../activitypub/helpers');
 			({ id: remoteCid } = helpers.mocks.group());
-			({ cid: localCid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			({ cid: localCid } = await categories.create({
+				name: utils.generateUUID().slice(0, 8),
+			}));
 
 			({ id: tid1 } = helpers.mocks.note({
 				audience: remoteCid,
 			}));
-			const uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			const uid = await user.create({
+				username: utils.generateUUID().slice(0, 8),
+			});
 			const { topicData } = await topics.post({
 				uid,
 				cid: localCid,
@@ -92,7 +100,7 @@ describe('Topic tools', () => {
 					cid: localCid,
 					uid: 'system',
 				}),
-				'[[error:cant-move-topic-to-from-remote-categories]]'
+				'[[error:cant-move-topic-to-from-remote-categories]]',
 			);
 		});
 
@@ -102,7 +110,7 @@ describe('Topic tools', () => {
 					cid: remoteCid,
 					uid: 'system',
 				}),
-				'[[error:cant-move-topic-to-from-remote-categories]]'
+				'[[error:cant-move-topic-to-from-remote-categories]]',
 			);
 		});
 	});

@@ -50,7 +50,10 @@ Controller.fetch = async (req, res, next) => {
 
 		// Force outgoing links page on direct access
 		if (!res.locals.isAPI) {
-			url = new URL(`outgoing?url=${encodeURIComponent(url.href)}`, nconf.get('url'));
+			url = new URL(
+				`outgoing?url=${encodeURIComponent(url.href)}`,
+				nconf.get('url'),
+			);
 		}
 
 		helpers.redirect(res, url.href, false);
@@ -64,8 +67,12 @@ Controller.fetch = async (req, res, next) => {
 };
 
 Controller.getFollowing = async (req, res) => {
-	const { followingCount, followingRemoteCount } = await user.getUserFields(req.params.uid, ['followingCount', 'followingRemoteCount']);
-	const totalItems = parseInt(followingCount || 0, 10) + parseInt(followingRemoteCount || 0, 10);
+	const { followingCount, followingRemoteCount } = await user.getUserFields(
+		req.params.uid,
+		['followingCount', 'followingRemoteCount'],
+	);
+	const totalItems =
+		parseInt(followingCount || 0, 10) + parseInt(followingRemoteCount || 0, 10);
 
 	const count = totalItems;
 	const collection = await activitypub.helpers.generateCollection({
@@ -90,8 +97,12 @@ Controller.getFollowing = async (req, res) => {
 };
 
 Controller.getFollowers = async (req, res) => {
-	const { followerCount, followerRemoteCount } = await user.getUserFields(req.params.uid, ['followerCount', 'followerRemoteCount']);
-	const totalItems = parseInt(followerCount || 0, 10) + parseInt(followerRemoteCount || 0, 10);
+	const { followerCount, followerRemoteCount } = await user.getUserFields(
+		req.params.uid,
+		['followerCount', 'followerRemoteCount'],
+	);
+	const totalItems =
+		parseInt(followerCount || 0, 10) + parseInt(followerRemoteCount || 0, 10);
 
 	const count = totalItems;
 	const collection = await activitypub.helpers.generateCollection({
@@ -149,7 +160,9 @@ Controller.postInbox = async (req, res) => {
 	// Note: underlying methods are internal use only, hence no exposure via src/api
 	const method = String(req.body.type).toLowerCase();
 	if (!activitypub.inbox.hasOwnProperty(method)) {
-		activitypub.helpers.log(`[activitypub/inbox] Received Activity of type ${method} but unable to handle. Ignoring.`);
+		activitypub.helpers.log(
+			`[activitypub/inbox] Received Activity of type ${method} but unable to handle. Ignoring.`,
+		);
 		return res.sendStatus(200);
 	}
 
@@ -158,6 +171,8 @@ Controller.postInbox = async (req, res) => {
 		await activitypub.record(req.body);
 		await helpers.formatApiResponse(202, res);
 	} catch (e) {
-		helpers.formatApiResponse(500, res, e).catch(err => winston.error(err.stack));
+		helpers
+			.formatApiResponse(500, res, e)
+			.catch((err) => winston.error(err.stack));
 	}
 };

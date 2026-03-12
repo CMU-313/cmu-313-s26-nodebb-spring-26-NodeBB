@@ -30,7 +30,10 @@ module.exports = function (module) {
 				throw new Error(`[[error:invalid-score, ${scores[i]}]]`);
 			}
 		}
-		const members = scores.map((score, i) => ({ score, value: String(values[i])}));
+		const members = scores.map((score, i) => ({
+			score,
+			value: String(values[i]),
+		}));
 		await module.client.zAdd(key, members);
 	}
 
@@ -39,8 +42,10 @@ module.exports = function (module) {
 			return;
 		}
 		const isArrayOfScores = Array.isArray(scores);
-		if ((!isArrayOfScores && !utils.isNumber(scores)) ||
-			(isArrayOfScores && scores.map(s => utils.isNumber(s)).includes(false))) {
+		if (
+			(!isArrayOfScores && !utils.isNumber(scores)) ||
+			(isArrayOfScores && scores.map((s) => utils.isNumber(s)).includes(false))
+		) {
 			throw new Error(`[[error:invalid-score, ${scores}]]`);
 		}
 

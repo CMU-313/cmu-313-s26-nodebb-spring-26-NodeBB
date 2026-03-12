@@ -15,7 +15,7 @@ Relays.list = async () => {
 	let relays = await db.getSortedSetMembersWithScores('relays:state');
 	relays = relays.reduce((memo, { value, score }) => {
 		let label = '[[admin/settings/activitypub:relays.state-0]]';
-		switch(score) {
+		switch (score) {
 			case 1: {
 				label = '[[admin/settings/activitypub:relays.state-1]]';
 				break;

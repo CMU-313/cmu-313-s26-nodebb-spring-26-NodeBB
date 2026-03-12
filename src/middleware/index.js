@@ -28,7 +28,6 @@ const delayCache = cacheCreate({
 	max: 200,
 });
 
-
 const middleware = module.exports;
 
 const relative_path = nconf.get('relative_path');
@@ -153,7 +152,10 @@ middleware.routeTouchIcon = function routeTouchIcon(req, res) {
 	let iconPath = '';
 	if (brandTouchIcon) {
 		const uploadPath = nconf.get('upload_path');
-		iconPath = path.join(uploadPath, brandTouchIcon.replace(/assets\/uploads/, ''));
+		iconPath = path.join(
+			uploadPath,
+			brandTouchIcon.replace(/assets\/uploads/, ''),
+		);
 		if (!iconPath.startsWith(uploadPath)) {
 			return res.status(404).send('Not found');
 		}
@@ -175,7 +177,14 @@ middleware.privateTagListing = helpers.try(async (req, res, next) => {
 });
 
 middleware.exposeGroupName = helpers.try(async (req, res, next) => {
-	await expose('groupName', groups.getGroupNameByGroupSlug, 'slug', req, res, next);
+	await expose(
+		'groupName',
+		groups.getGroupNameByGroupSlug,
+		'slug',
+		req,
+		res,
+		next,
+	);
 });
 
 middleware.exposeUid = helpers.try(async (req, res, next) => {
@@ -209,8 +218,12 @@ middleware.privateUploads = function privateUploads(req, res, next) {
 		return next();
 	}
 
-	if (req.path.startsWith(`${nconf.get('relative_path')}/assets/uploads/files`)) {
-		const extensions = (meta.config.privateUploadsExtensions || '').split(',').filter(Boolean);
+	if (
+		req.path.startsWith(`${nconf.get('relative_path')}/assets/uploads/files`)
+	) {
+		const extensions = (meta.config.privateUploadsExtensions || '')
+			.split(',')
+			.filter(Boolean);
 		let ext = path.extname(req.path);
 		ext = ext ? ext.replace(/^\./, '') : ext;
 		if (!extensions.length || extensions.includes(ext)) {
@@ -221,9 +234,16 @@ middleware.privateUploads = function privateUploads(req, res, next) {
 };
 
 middleware.busyCheck = function busyCheck(req, res, next) {
-	if (global.env === 'production' && meta.config.eventLoopCheckEnabled && toobusy()) {
+	if (
+		global.env === 'production' &&
+		meta.config.eventLoopCheckEnabled &&
+		toobusy()
+	) {
 		analytics.increment('errors:503');
-		res.status(503).type('text/html').sendFile(path.join(__dirname, '../../public/503.html'));
+		res
+			.status(503)
+			.type('text/html')
+			.sendFile(path.join(__dirname, '../../public/503.html'));
 	} else {
 		setImmediate(next);
 	}
@@ -246,20 +266,25 @@ middleware.delayLoading = function delayLoading(req, res, next) {
 	if (timesSeen > 10) {
 		return res.sendStatus(429);
 	}
-	delayCache.set(req.ip, timesSeen += 1);
+	delayCache.set(req.ip, (timesSeen += 1));
 
 	setTimeout(next, 1000);
 };
 
 middleware.buildSkinAsset = helpers.try(async (req, res, next) => {
 	// If this middleware is reached, a skin was requested, so it is built on-demand
-	const targetSkin = path.basename(req.originalUrl).split('.css')[0].replace(/-rtl$/, '');
+	const targetSkin = path
+		.basename(req.originalUrl)
+		.split('.css')[0]
+		.replace(/-rtl$/, '');
 	if (!targetSkin) {
 		return next();
 	}
 
-	const skins = (await meta.css.getCustomSkins()).map(skin => skin.value);
-	const found = skins.concat(meta.css.supportedSkins).find(skin => `client-${skin}` === targetSkin);
+	const skins = (await meta.css.getCustomSkins()).map((skin) => skin.value);
+	const found = skins
+		.concat(meta.css.supportedSkins)
+		.find((skin) => `client-${skin}` === targetSkin);
 	if (!found) {
 		return next();
 	}
@@ -267,7 +292,10 @@ middleware.buildSkinAsset = helpers.try(async (req, res, next) => {
 	await plugins.prepareForBuild(['client side styles']);
 	const [ltr, rtl] = await meta.css.buildBundle(targetSkin, true);
 	require('../meta/minifier').killAll();
-	res.status(200).type('text/css').send(req.originalUrl.includes('-rtl') ? rtl : ltr);
+	res
+		.status(200)
+		.type('text/css')
+		.send(req.originalUrl.includes('-rtl') ? rtl : ltr);
 });
 
 middleware.addUploadHeaders = function addUploadHeaders(req, res, next) {
@@ -275,9 +303,19 @@ middleware.addUploadHeaders = function addUploadHeaders(req, res, next) {
 	let basename = path.basename(req.path);
 	const extname = path.extname(req.path).toLowerCase();
 	const unsafeExtensions = [
-		'.html', '.htm', '.xhtml', '.mht', '.mhtml', '.stm', '.shtm', '.shtml',
-		'.svg', '.svgz',
-		'.xml', '.xsl', '.xslt',
+		'.html',
+		'.htm',
+		'.xhtml',
+		'.mht',
+		'.mhtml',
+		'.stm',
+		'.shtm',
+		'.shtml',
+		'.svg',
+		'.svgz',
+		'.xml',
+		'.xsl',
+		'.xslt',
 	];
 	const isInlineSafe = !unsafeExtensions.includes(extname);
 	const dispositionType = isInlineSafe ? 'inline' : 'attachment';
@@ -285,7 +323,10 @@ middleware.addUploadHeaders = function addUploadHeaders(req, res, next) {
 		if (middleware.regexes.timestampedUpload.test(basename)) {
 			basename = basename.slice(14);
 		}
-		res.header('Content-Disposition', `${dispositionType}; filename="${basename}"`);
+		res.header(
+			'Content-Disposition',
+			`${dispositionType}; filename="${basename}"`,
+		);
 	}
 
 	next();
@@ -299,7 +340,9 @@ middleware.validateAuth = helpers.try(async (req, res, next) => {
 		});
 		next();
 	} catch (err) {
-		const regenerateSession = util.promisify(cb => req.session.regenerate(cb));
+		const regenerateSession = util.promisify((cb) =>
+			req.session.regenerate(cb),
+		);
 		await regenerateSession();
 		req.uid = 0;
 		req.loggedIn = false;
@@ -310,12 +353,19 @@ middleware.validateAuth = helpers.try(async (req, res, next) => {
 middleware.checkRequired = function (fields, req, res, next) {
 	// Used in API calls to ensure that necessary parameters/data values are present
 	const missing = fields.filter(
-		field => req.body && !req.body.hasOwnProperty(field) && !req.query.hasOwnProperty(field)
+		(field) =>
+			req.body &&
+			!req.body.hasOwnProperty(field) &&
+			!req.query.hasOwnProperty(field),
 	);
 
 	if (!missing.length) {
 		return next();
 	}
 
-	controllers.helpers.formatApiResponse(400, res, new Error(`[[error:required-parameters-missing, ${missing.join(' ')}]]`));
+	controllers.helpers.formatApiResponse(
+		400,
+		res,
+		new Error(`[[error:required-parameters-missing, ${missing.join(' ')}]]`),
+	);
 };

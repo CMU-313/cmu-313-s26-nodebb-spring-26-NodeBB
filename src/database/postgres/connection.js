@@ -33,7 +33,11 @@ connection.getConnectionOptions = function (postgres) {
 		connectionTimeoutMillis: 90000,
 	};
 
-	if (typeof postgres.ssl === 'object' && !Array.isArray(postgres.ssl) && postgres.ssl !== null) {
+	if (
+		typeof postgres.ssl === 'object' &&
+		!Array.isArray(postgres.ssl) &&
+		postgres.ssl !== null
+	) {
 		const { ssl } = postgres;
 		connOptions.ssl = {
 			rejectUnauthorized: ssl.rejectUnauthorized,

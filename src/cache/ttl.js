@@ -10,7 +10,9 @@ module.exports = function (opts) {
 
 	const ttlCache = new TTLCache(opts);
 	if (!opts.name) {
-		winston.warn(`[cache/init] ${chalk.white.bgRed.bold('WARNING')} The cache name is not set. This will be required in the future.\n ${new Error('t').stack} `);
+		winston.warn(
+			`[cache/init] ${chalk.white.bgRed.bold('WARNING')} The cache name is not set. This will be required in the future.\n ${new Error('t').stack} `,
+		);
 	}
 
 	const cache = {};
@@ -77,7 +79,7 @@ module.exports = function (opts) {
 			keys = [keys];
 		}
 		pubsub.publish(`${cache.name}:ttlCache:del`, keys);
-		keys.forEach(key => ttlCache.delete(key));
+		keys.forEach((key) => ttlCache.delete(key));
 	};
 	cache.delete = cache.del;
 
@@ -103,7 +105,7 @@ module.exports = function (opts) {
 
 	pubsub.on(`${cache.name}:ttlCache:del`, (keys) => {
 		if (Array.isArray(keys)) {
-			keys.forEach(key => ttlCache.delete(key));
+			keys.forEach((key) => ttlCache.delete(key));
 		}
 	});
 

@@ -22,26 +22,33 @@ const helpers = require('./helpers');
 const inbox = module.exports;
 
 function reject(type, object, target, senderType = 'uid', id = 0) {
-	activitypub.send(senderType, id, target, {
-		id: `${helpers.resolveActor(senderType, id)}#/activity/reject/${encodeURIComponent(object.id)}`,
-		type: 'Reject',
-		object: {
-			type,
-			target,
-			object,
-		},
-	}).catch(err => winston.error(err.stack));
+	activitypub
+		.send(senderType, id, target, {
+			id: `${helpers.resolveActor(senderType, id)}#/activity/reject/${encodeURIComponent(object.id)}`,
+			type: 'Reject',
+			object: {
+				type,
+				target,
+				object,
+			},
+		})
+		.catch((err) => winston.error(err.stack));
 }
 
 function publiclyAddressed(recipients) {
-	return activitypub._constants.acceptablePublicAddresses.some(address => recipients.includes(address));
+	return activitypub._constants.acceptablePublicAddresses.some((address) =>
+		recipients.includes(address),
+	);
 }
 
 inbox.create = async (req) => {
 	const { object, actor } = req.body;
 
 	// Alternative logic for non-public objects
-	const isPublic = publiclyAddressed([...(object.to || []), ...(object.cc || [])]);
+	const isPublic = publiclyAddressed([
+		...(object.to || []),
+		...(object.cc || []),
+	]);
 	if (!isPublic) {
 		return await activitypub.notes.assertPrivate(object);
 	}
@@ -72,7 +79,9 @@ inbox.add = async (req) => {
 		if (context) {
 			const { attributedTo } = await activitypub.get('uid', 0, context);
 			if (context === target && attributedTo === actor) {
-				activitypub.helpers.log(`[activitypub/inbox/add] Associating pid ${pid} with new context ${target}`);
+				activitypub.helpers.log(
+					`[activitypub/inbox/add] Associating pid ${pid} with new context ${target}`,
+				);
 				await posts.setPostField(pid, 'context', target);
 			}
 		}
@@ -82,12 +91,16 @@ inbox.add = async (req) => {
 inbox.remove = async (req) => {
 	const { actor, object, target } = req.body;
 
-	const isContext = activitypub._constants.acceptable.contextTypes.has(object.type);
+	const isContext = activitypub._constants.acceptable.contextTypes.has(
+		object.type,
+	);
 	if (!isContext) {
 		return; // don't know how to handle other types
 	}
 
-	const mainPid = await activitypub.contexts.getItems(0, object.id, { returnRootId: true });
+	const mainPid = await activitypub.contexts.getItems(0, object.id, {
+		returnRootId: true,
+	});
 	const fromCid = target || object.audience;
 	const exists = await posts.exists(mainPid);
 	if (!exists || !fromCid) {
@@ -107,7 +120,9 @@ inbox.remove = async (req) => {
 		throw new Error('[[error:activitypub.origin-mismatch]]');
 	}
 
-	activitypub.helpers.log(`[activitypub/inbox/remove] Removing topic ${tid} from ${cid}`);
+	activitypub.helpers.log(
+		`[activitypub/inbox/remove] Removing topic ${tid} from ${cid}`,
+	);
 	await topics.tools.move(tid, {
 		cid: -1,
 		uid: 'system',
@@ -117,12 +132,16 @@ inbox.remove = async (req) => {
 inbox.move = async (req) => {
 	const { actor, object, origin, target } = req.body;
 
-	const isContext = activitypub._constants.acceptable.contextTypes.has(object.type);
+	const isContext = activitypub._constants.acceptable.contextTypes.has(
+		object.type,
+	);
 	if (!isContext) {
 		return; // don't know how to handle other types
 	}
 
-	const mainPid = await activitypub.contexts.getItems(0, object.id, { returnRootId: true });
+	const mainPid = await activitypub.contexts.getItems(0, object.id, {
+		returnRootId: true,
+	});
 	const fromCid = origin;
 	const toCid = target || object.audience;
 	const exists = await posts.exists(mainPid);
@@ -144,7 +163,9 @@ inbox.move = async (req) => {
 		throw new Error('[[error:activitypub.origin-mismatch]]');
 	}
 
-	activitypub.helpers.log(`[activitypub/inbox/remove] Moving topic ${tid} from ${fromCid} to ${toCid}`);
+	activitypub.helpers.log(
+		`[activitypub/inbox/remove] Moving topic ${tid} from ${fromCid} to ${toCid}`,
+	);
 	await topics.tools.move(tid, {
 		cid: toCid,
 		uid: 'system',
@@ -153,7 +174,10 @@ inbox.move = async (req) => {
 
 inbox.update = async (req) => {
 	const { actor, object } = req.body;
-	const isPublic = publiclyAddressed([...(object.to || []), ...(object.cc || [])]);
+	const isPublic = publiclyAddressed([
+		...(object.to || []),
+		...(object.cc || []),
+	]);
 
 	// Origin checking
 	const actorHostname = new URL(actor).hostname;
@@ -173,13 +197,20 @@ inbox.update = async (req) => {
 				switch (true) {
 					case isNote: {
 						const cid = await posts.getCidByPid(object.id);
-						const allowed = await privileges.categories.can('posts:edit', cid, activitypub._constants.uid);
+						const allowed = await privileges.categories.can(
+							'posts:edit',
+							cid,
+							activitypub._constants.uid,
+						);
 						if (!allowed) {
 							throw new Error('[[error:no-privileges]]');
 						}
 
 						const postData = await activitypub.mocks.post(object);
-						postData.tags = await activitypub.notes._normalizeTags(postData._activitypub.tag, postData.cid);
+						postData.tags = await activitypub.notes._normalizeTags(
+							postData._activitypub.tag,
+							postData.cid,
+						);
 						await posts.edit(postData);
 						const isDeleted = await posts.getPostField(object.id, 'deleted');
 						if (isDeleted) {
@@ -189,10 +220,21 @@ inbox.update = async (req) => {
 					}
 
 					case isMessage: {
-						const { roomId, deleted } = await messaging.getMessageFields(object.id, ['roomId', 'deleted']);
-						await messaging.editMessage(actor, object.id, roomId, object.content);
+						const { roomId, deleted } = await messaging.getMessageFields(
+							object.id,
+							['roomId', 'deleted'],
+						);
+						await messaging.editMessage(
+							actor,
+							object.id,
+							roomId,
+							object.content,
+						);
 						if (deleted) {
-							await api.chats.restoreMessage({ uid: actor }, { mid: object.id });
+							await api.chats.restoreMessage(
+								{ uid: actor },
+								{ mid: object.id },
+							);
 						}
 						break;
 					}
@@ -208,7 +250,9 @@ inbox.update = async (req) => {
 							cid = Array.from(cids)[0];
 						}
 
-						const asserted = await activitypub.notes.assert(0, object.id, { cid });
+						const asserted = await activitypub.notes.assert(0, object.id, {
+							cid,
+						});
 						if (asserted) {
 							activitypub.feps.announce(object.id, req.body);
 						}
@@ -227,7 +271,7 @@ inbox.update = async (req) => {
 		}
 
 		case object.type === 'Tombstone': {
-			const [isNote, isMessage/* , isActor */] = await Promise.all([
+			const [isNote, isMessage /* , isActor */] = await Promise.all([
 				posts.exists(object.id),
 				messaging.messageExists(object.id),
 				// db.isSortedSetMember('usersRemote:lastCrawled', object.id),
@@ -286,7 +330,7 @@ inbox.delete = async (req) => {
 		return reject('Delete', object, actor);
 	}
 
-	const [isNote, isContext/* , isActor */] = await Promise.all([
+	const [isNote, isContext /* , isActor */] = await Promise.all([
 		posts.exists(id),
 		activitypub.contexts.getItems(0, id, { returnRootId: true }), // ⚠️ unreliable, needs better logic (Contexts.is?)
 		// db.isSortedSetMember('usersRemote:lastCrawled', object.id),
@@ -295,7 +339,11 @@ inbox.delete = async (req) => {
 	switch (true) {
 		case isNote: {
 			const cid = await posts.getCidByPid(id);
-			const allowed = await privileges.categories.can('posts:edit', cid, activitypub._constants.uid);
+			const allowed = await privileges.categories.can(
+				'posts:edit',
+				cid,
+				activitypub._constants.uid,
+			);
 			if (!allowed) {
 				return reject('Delete', object, actor);
 			}
@@ -310,11 +358,15 @@ inbox.delete = async (req) => {
 			const pid = isContext;
 			const exists = await posts.exists(pid);
 			if (!exists) {
-				activitypub.helpers.log(`[activitypub/inbox.delete] Context main pid (${pid}) not found locally. Doing nothing.`);
+				activitypub.helpers.log(
+					`[activitypub/inbox.delete] Context main pid (${pid}) not found locally. Doing nothing.`,
+				);
 				return;
 			}
 			const { tid, uid } = await posts.getPostFields(pid, ['tid', 'uid']);
-			activitypub.helpers.log(`[activitypub/inbox.delete] Deleting tid ${tid}.`);
+			activitypub.helpers.log(
+				`[activitypub/inbox.delete] Deleting tid ${tid}.`,
+			);
 			await api.topics[method]({ uid }, { tids: [tid] });
 			break;
 		}
@@ -325,7 +377,9 @@ inbox.delete = async (req) => {
 		// }
 
 		default: {
-			activitypub.helpers.log(`[activitypub/inbox.delete] Object (${id}) does not exist locally. Doing nothing.`);
+			activitypub.helpers.log(
+				`[activitypub/inbox.delete] Object (${id}) does not exist locally. Doing nothing.`,
+			);
 			break;
 		}
 	}
@@ -339,9 +393,15 @@ inbox.like = async (req) => {
 		return reject('Like', object, actor);
 	}
 
-	const allowed = await privileges.posts.can('posts:upvote', id, activitypub._constants.uid);
+	const allowed = await privileges.posts.can(
+		'posts:upvote',
+		id,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/inbox.like] ${id} not allowed to be upvoted.`);
+		activitypub.helpers.log(
+			`[activitypub/inbox.like] ${id} not allowed to be upvoted.`,
+		);
 		return reject('Like', object, actor);
 	}
 
@@ -360,9 +420,15 @@ inbox.dislike = async (req) => {
 		return reject('Dislike', object, actor);
 	}
 
-	const allowed = await privileges.posts.can('posts:downvote', id, activitypub._constants.uid);
+	const allowed = await privileges.posts.can(
+		'posts:downvote',
+		id,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/inbox.like] ${id} not allowed to be downvoted.`);
+		activitypub.helpers.log(
+			`[activitypub/inbox.like] ${id} not allowed to be downvoted.`,
+		);
 		return reject('Dislike', object, actor);
 	}
 
@@ -374,9 +440,12 @@ inbox.dislike = async (req) => {
 
 inbox.announce = async (req) => {
 	let { actor, object, published, to, cc } = req.body;
-	activitypub.helpers.log(`[activitypub/inbox/announce] Parsing Announce(${object.type}) from ${actor}`);
+	activitypub.helpers.log(
+		`[activitypub/inbox/announce] Parsing Announce(${object.type}) from ${actor}`,
+	);
 	let timestamp = new Date(published);
-	timestamp = timestamp.toString() !== 'Invalid Date' ? timestamp.getTime() : Date.now();
+	timestamp =
+		timestamp.toString() !== 'Invalid Date' ? timestamp.getTime() : Date.now();
 
 	const assertion = await activitypub.actors.assert(actor);
 	if (!assertion) {
@@ -400,7 +469,7 @@ inbox.announce = async (req) => {
 	// Received via relay?
 	const fromRelay = await activitypub.relays.is(actor);
 
-	switch(true) {
+	switch (true) {
 		case object.type === 'Like': {
 			const id = object.object.id || object.object;
 			const { id: localId } = await activitypub.helpers.resolveLocalId(id);
@@ -433,8 +502,11 @@ inbox.announce = async (req) => {
 
 		// Announce(Object)
 		case activitypub._constants.acceptedPostTypes.includes(object.type): {
-			if (String(object.id).startsWith(nconf.get('url'))) { // Local object
-				const { type, id } = await activitypub.helpers.resolveLocalId(object.id);
+			if (String(object.id).startsWith(nconf.get('url'))) {
+				// Local object
+				const { type, id } = await activitypub.helpers.resolveLocalId(
+					object.id,
+				);
 				if (type !== 'post' || !(await posts.exists(id))) {
 					reject('Announce', object, actor);
 					return;
@@ -443,13 +515,22 @@ inbox.announce = async (req) => {
 				pid = id;
 				tid = await posts.getPostField(id, 'tid');
 
-				socketHelpers.sendNotificationToPostOwner(pid, actor, 'announce', 'notifications:activitypub.announce');
-			} else { // Remote object
+				socketHelpers.sendNotificationToPostOwner(
+					pid,
+					actor,
+					'announce',
+					'notifications:activitypub.announce',
+				);
+			} else {
+				// Remote object
 				// Follower check
 				if (!fromRelay && !cid && !syncedCids.length) {
-					const { followers } = await activitypub.actors.getLocalFollowCounts(actor);
+					const { followers } =
+						await activitypub.actors.getLocalFollowCounts(actor);
 					if (!followers) {
-						winston.verbose(`[activitypub/inbox.announce] Rejecting ${object.id} via ${actor} due to no followers`);
+						winston.verbose(
+							`[activitypub/inbox.announce] Rejecting ${object.id} via ${actor} due to no followers`,
+						);
 						reject('Announce', object, actor);
 						return;
 					}
@@ -461,7 +542,10 @@ inbox.announce = async (req) => {
 					return;
 				}
 
-				const assertion = await activitypub.notes.assert(0, pid, { cid, skipChecks: true });
+				const assertion = await activitypub.notes.assert(0, pid, {
+					cid,
+					skipChecks: true,
+				});
 				if (!assertion) {
 					return;
 				}
@@ -471,13 +555,16 @@ inbox.announce = async (req) => {
 				await activitypub.notes.syncUserInboxes(tid);
 
 				if (syncedCids) {
-					await Promise.all(syncedCids.map(async (cid) => {
-						await topics.crossposts.add(tid, cid, 0);
-					}));
+					await Promise.all(
+						syncedCids.map(async (cid) => {
+							await topics.crossposts.add(tid, cid, 0);
+						}),
+					);
 				}
 			}
 
-			if (!cid) { // Topic events from actors followed by users only
+			if (!cid) {
+				// Topic events from actors followed by users only
 				await activitypub.notes.announce.add(pid, actor, timestamp);
 			}
 		}
@@ -524,16 +611,18 @@ inbox.follow = async (req) => {
 		await user.setUserField(id, 'followerRemoteCount', followerRemoteCount);
 
 		await user.onFollow(actor, id);
-		activitypub.send('uid', id, actor, {
-			id: `${nconf.get('url')}/${type}/${id}#activity/accept:follow/${handle}/${Date.now()}`,
-			type: 'Accept',
-			object: {
-				id: followId,
-				type: 'Follow',
-				actor,
-				object: object.id,
-			},
-		}).catch(err => winston.error(err.stack));
+		activitypub
+			.send('uid', id, actor, {
+				id: `${nconf.get('url')}/${type}/${id}#activity/accept:follow/${handle}/${Date.now()}`,
+				type: 'Accept',
+				object: {
+					id: followId,
+					type: 'Follow',
+					actor,
+					object: object.id,
+				},
+			})
+			.catch((err) => winston.error(err.stack));
 	} else if (type === 'category') {
 		const [exists, allowed] = await Promise.all([
 			categories.exists(id),
@@ -548,19 +637,25 @@ inbox.follow = async (req) => {
 
 		const watchState = await categories.getWatchState([id], actor);
 		if (watchState[0] !== categories.watchStates.tracking) {
-			await user.setCategoryWatchState(actor, id, categories.watchStates.tracking);
+			await user.setCategoryWatchState(
+				actor,
+				id,
+				categories.watchStates.tracking,
+			);
 		}
 
-		activitypub.send('cid', id, actor, {
-			id: `${nconf.get('url')}/${type}/${id}#activity/accept:follow/${handle}/${Date.now()}`,
-			type: 'Accept',
-			object: {
-				id: followId,
-				type: 'Follow',
-				actor,
-				object: object.id,
-			},
-		}).catch(err => winston.error(err.stack));
+		activitypub
+			.send('cid', id, actor, {
+				id: `${nconf.get('url')}/${type}/${id}#activity/accept:follow/${handle}/${Date.now()}`,
+				type: 'Accept',
+				object: {
+					id: followId,
+					type: 'Follow',
+					actor,
+					object: object.id,
+				},
+			})
+			.catch((err) => winston.error(err.stack));
 	}
 };
 
@@ -589,24 +684,32 @@ inbox.accept = async (req) => {
 
 	if (type === 'Follow') {
 		if (localType === 'user') {
-			if (!await db.isSortedSetMember(`followRequests:uid.${id}`, actor)) {
+			if (!(await db.isSortedSetMember(`followRequests:uid.${id}`, actor))) {
 				if (await db.isSortedSetMember(`followingRemote:${id}`, actor)) return; // already following
 				return reject('Accept', req.body, actor); // not following, not requested, so reject to hopefully stop retries
 			}
-			const timestamp = await db.sortedSetScore(`followRequests:uid.${id}`, actor);
+			const timestamp = await db.sortedSetScore(
+				`followRequests:uid.${id}`,
+				actor,
+			);
 			await Promise.all([
 				db.sortedSetRemove(`followRequests:uid.${id}`, actor),
 				db.sortedSetAdd(`followingRemote:${id}`, timestamp, actor),
 				db.sortedSetAdd(`followersRemote:${actor}`, timestamp, id), // for followers backreference and notes assertion checking
 			]);
-			const followingRemoteCount = await db.sortedSetCard(`followingRemote:${id}`);
+			const followingRemoteCount = await db.sortedSetCard(
+				`followingRemote:${id}`,
+			);
 			await user.setUserField(id, 'followingRemoteCount', followingRemoteCount);
 		} else if (localType === 'category') {
-			if (!await db.isSortedSetMember(`followRequests:cid.${id}`, actor)) {
+			if (!(await db.isSortedSetMember(`followRequests:cid.${id}`, actor))) {
 				if (await db.isSortedSetMember(`cid:${id}:following`, actor)) return; // already following
 				return reject('Accept', req.body, actor); // not following, not requested, so reject to hopefully stop retries
 			}
-			const timestamp = await db.sortedSetScore(`followRequests:cid.${id}`, actor);
+			const timestamp = await db.sortedSetScore(
+				`followRequests:cid.${id}`,
+				actor,
+			);
 			await Promise.all([
 				db.sortedSetRemove(`followRequests:cid.${id}`, actor),
 				db.sortedSetAdd(`cid:${id}:following`, timestamp, actor),
@@ -632,7 +735,9 @@ inbox.undo = async (req) => {
 
 	let { type: localType, id } = await helpers.resolveLocalId(object.object);
 
-	winston.verbose(`[activitypub/inbox/undo] ${type} ${localType && id ? `${localType} ${id}` : object.object} via ${actor}`);
+	winston.verbose(
+		`[activitypub/inbox/undo] ${type} ${localType && id ? `${localType} ${id}` : object.object} via ${actor}`,
+	);
 
 	switch (type) {
 		case 'Follow': {
@@ -647,8 +752,14 @@ inbox.undo = async (req) => {
 						db.sortedSetRemove(`followersRemote:${id}`, actor),
 						db.sortedSetRemove(`followingRemote:${actor}`, id),
 					]);
-					const followerRemoteCount = await db.sortedSetCard(`followerRemote:${id}`);
-					await user.setUserField(id, 'followerRemoteCount', followerRemoteCount);
+					const followerRemoteCount = await db.sortedSetCard(
+						`followerRemote:${id}`,
+					);
+					await user.setUserField(
+						id,
+						'followerRemoteCount',
+						followerRemoteCount,
+					);
 					notifications.rescind(`follow:${id}:uid:${actor}`);
 					break;
 				}
@@ -659,7 +770,11 @@ inbox.undo = async (req) => {
 						throw new Error('[[error:invalid-cid]]');
 					}
 
-					await user.setCategoryWatchState(actor, id, categories.watchStates.notwatching);
+					await user.setCategoryWatchState(
+						actor,
+						id,
+						categories.watchStates.notwatching,
+					);
 					break;
 				}
 			}
@@ -674,9 +789,15 @@ inbox.undo = async (req) => {
 				break;
 			}
 
-			const allowed = await privileges.posts.can('posts:upvote', id, activitypub._constants.uid);
+			const allowed = await privileges.posts.can(
+				'posts:upvote',
+				id,
+				activitypub._constants.uid,
+			);
 			if (!allowed) {
-				winston.verbose(`[activitypub/inbox.like] ${id} not allowed to be upvoted.`);
+				winston.verbose(
+					`[activitypub/inbox.like] ${id} not allowed to be upvoted.`,
+				);
 				reject('Like', object, actor);
 				break;
 			}
@@ -691,7 +812,9 @@ inbox.undo = async (req) => {
 			id = id || object.object; // remote announces
 			const exists = await posts.exists(id);
 			if (!exists) {
-				activitypub.helpers.log(`[activitypub/inbox/undo] Attempted to undo announce of ${id} but couldn't find it, so doing nothing.`);
+				activitypub.helpers.log(
+					`[activitypub/inbox/undo] Attempted to undo announce of ${id} but couldn't find it, so doing nothing.`,
+				);
 				break;
 			}
 
@@ -703,14 +826,18 @@ inbox.undo = async (req) => {
 			if (!Array.isArray(object.object)) {
 				object.object = [object.object];
 			}
-			await Promise.all(object.object.map(async (subject) => {
-				const { type, id } = await activitypub.helpers.resolveLocalId(subject.id);
-				try {
-					await flags.rescindReport(type, id, actor);
-				} catch (e) {
-					reject('Undo', { type: 'Flag', object: [subject] }, actor);
-				}
-			}));
+			await Promise.all(
+				object.object.map(async (subject) => {
+					const { type, id } = await activitypub.helpers.resolveLocalId(
+						subject.id,
+					);
+					try {
+						await flags.rescindReport(type, id, actor);
+					} catch (e) {
+						reject('Undo', { type: 'Flag', object: [subject] }, actor);
+					}
+				}),
+			);
 			break;
 		}
 	}
@@ -720,18 +847,25 @@ inbox.flag = async (req) => {
 	const objects = Array.isArray(object) ? object : [object];
 
 	// Check if the actor is valid
-	if (!await activitypub.actors.assert(actor)) {
+	if (!(await activitypub.actors.assert(actor))) {
 		return reject('Flag', objects, actor);
 	}
 
-	await Promise.all(objects.map(async (subject, index) => {
-		const { type, id } = await activitypub.helpers.resolveObjects(subject.id);
-		try {
-			await flags.create(activitypub.helpers.mapToLocalType(type), id, actor, content);
-		} catch (e) {
-			reject('Flag', objects[index], actor);
-		}
-	}));
+	await Promise.all(
+		objects.map(async (subject, index) => {
+			const { type, id } = await activitypub.helpers.resolveObjects(subject.id);
+			try {
+				await flags.create(
+					activitypub.helpers.mapToLocalType(type),
+					id,
+					actor,
+					content,
+				);
+			} catch (e) {
+				reject('Flag', objects[index], actor);
+			}
+		}),
+	);
 };
 
 inbox.reject = async (req) => {

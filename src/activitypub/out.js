@@ -40,7 +40,11 @@ Out.follow = enabledCheck(async (type, id, actor) => {
 	// Privilege checks should be done upstream
 	const acceptedTypes = ['uid', 'cid'];
 	const assertion = await activitypub.actors.assert(actor);
-	if (!acceptedTypes.includes(type) || !assertion || (Array.isArray(assertion) && assertion.length)) {
+	if (
+		!acceptedTypes.includes(type) ||
+		!assertion ||
+		(Array.isArray(assertion) && assertion.length)
+	) {
 		throw new Error('[[error:activitypub.invalid-id]]');
 	}
 
@@ -53,8 +57,12 @@ Out.follow = enabledCheck(async (type, id, actor) => {
 		actor = uid || cid;
 	}
 
-	const isFollowing = await db.isSortedSetMember(type === 'uid' ? `followingRemote:${id}` : `cid:${id}:following`, actor);
-	if (isFollowing) { // already following
+	const isFollowing = await db.isSortedSetMember(
+		type === 'uid' ? `followingRemote:${id}` : `cid:${id}:following`,
+		actor,
+	);
+	if (isFollowing) {
+		// already following
 		return;
 	}
 
@@ -77,19 +85,31 @@ Out.create = {};
 
 Out.create.note = enabledCheck(async (uid, post) => {
 	if (utils.isNumber(post)) {
-		post = (await posts.getPostSummaryByPids([post], uid, { stripTags: false })).pop();
+		post = (
+			await posts.getPostSummaryByPids([post], uid, { stripTags: false })
+		).pop();
 		if (!post) {
 			return;
 		}
 	}
 	const { pid } = post;
-	const allowed = await privileges.posts.can('topics:read', pid, activitypub._constants.uid);
+	const allowed = await privileges.posts.can(
+		'topics:read',
+		pid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating creation of pid ${pid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating creation of pid ${pid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
-	const { activity, targets } = await activitypub.mocks.activities.create(pid, uid, post);
+	const { activity, targets } = await activitypub.mocks.activities.create(
+		pid,
+		uid,
+		post,
+	);
 
 	await Promise.all([
 		activitypub.send('uid', uid, Array.from(targets), activity),
@@ -101,7 +121,7 @@ Out.create.note = enabledCheck(async (uid, post) => {
 Out.create.privateNote = enabledCheck(async (messageObj) => {
 	const { roomId } = messageObj;
 	let targets = await messaging.getUidsInRoom(roomId, 0, -1);
-	targets = targets.filter(uid => !utils.isNumber(uid)); // remote uids only
+	targets = targets.filter((uid) => !utils.isNumber(uid)); // remote uids only
 
 	const object = await activitypub.mocks.notes.private({ messageObj });
 
@@ -167,13 +187,22 @@ Out.update.note = enabledCheck(async (uid, post) => {
 	}
 
 	const object = await activitypub.mocks.notes.public(post);
-	const { to, cc, targets } = await activitypub.buildRecipients(object, { pid: post.pid, uid: post.user.uid });
+	const { to, cc, targets } = await activitypub.buildRecipients(object, {
+		pid: post.pid,
+		uid: post.user.uid,
+	});
 	object.to = to;
 	object.cc = cc;
 
-	const allowed = await privileges.posts.can('topics:read', post.pid, activitypub._constants.uid);
+	const allowed = await privileges.posts.can(
+		'topics:read',
+		post.pid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating update of pid ${post.pid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating update of pid ${post.pid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
@@ -199,9 +228,11 @@ Out.update.privateNote = enabledCheck(async (uid, messageObj) => {
 
 	const { roomId } = messageObj;
 	let uids = await messaging.getUidsInRoom(roomId, 0, -1);
-	uids = uids.filter(uid => String(uid) !== String(messageObj.fromuid)); // no author
-	const to = uids.map(uid => (utils.isNumber(uid) ? `${nconf.get('url')}/uid/${uid}` : uid));
-	const targets = uids.filter(uid => !utils.isNumber(uid)); // remote uids only
+	uids = uids.filter((uid) => String(uid) !== String(messageObj.fromuid)); // no author
+	const to = uids.map((uid) =>
+		utils.isNumber(uid) ? `${nconf.get('url')}/uid/${uid}` : uid,
+	);
+	const targets = uids.filter((uid) => !utils.isNumber(uid)); // remote uids only
 
 	const object = await activitypub.mocks.notes.private({ messageObj });
 
@@ -225,13 +256,24 @@ Out.delete.note = enabledCheck(async (uid, pid) => {
 	}
 
 	const id = `${nconf.get('url')}/post/${pid}`;
-	const post = (await posts.getPostSummaryByPids([pid], uid, { stripTags: false })).pop();
+	const post = (
+		await posts.getPostSummaryByPids([pid], uid, { stripTags: false })
+	).pop();
 	const object = await activitypub.mocks.notes.public(post);
-	const { to, cc, targets } = await activitypub.buildRecipients(object, { pid, uid: post.user.uid });
+	const { to, cc, targets } = await activitypub.buildRecipients(object, {
+		pid,
+		uid: post.user.uid,
+	});
 
-	const allowed = await privileges.posts.can('topics:read', pid, activitypub._constants.uid);
+	const allowed = await privileges.posts.can(
+		'topics:read',
+		pid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating update of pid ${pid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating update of pid ${pid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
@@ -261,7 +303,8 @@ Out.like.note = enabledCheck(async (uid, pid) => {
 		object: utils.isNumber(pid) ? `${nconf.get('url')}/post/${pid}` : pid,
 	};
 
-	if (!activitypub.helpers.isUri(pid)) { // only 1b12 announce for local likes
+	if (!activitypub.helpers.isUri(pid)) {
+		// only 1b12 announce for local likes
 		await activitypub.feps.announce(pid, payload);
 		return;
 	}
@@ -287,7 +330,8 @@ Out.dislike.note = enabledCheck(async (uid, pid) => {
 		object: utils.isNumber(pid) ? `${nconf.get('url')}/post/${pid}` : pid,
 	};
 
-	if (!activitypub.helpers.isUri(pid)) { // only 1b12 announce for local likes
+	if (!activitypub.helpers.isUri(pid)) {
+		// only 1b12 announce for local likes
 		await activitypub.feps.announce(pid, payload);
 		return;
 	}
@@ -306,7 +350,10 @@ Out.dislike.note = enabledCheck(async (uid, pid) => {
 Out.announce = {};
 
 Out.announce.topic = enabledCheck(async (tid, uid) => {
-	const { mainPid: pid, cid } = await topics.getTopicFields(tid, ['mainPid', 'cid']);
+	const { mainPid: pid, cid } = await topics.getTopicFields(tid, [
+		'mainPid',
+		'cid',
+	]);
 
 	if (uid) {
 		const exists = await user.exists(uid);
@@ -321,30 +368,41 @@ Out.announce.topic = enabledCheck(async (tid, uid) => {
 	}
 
 	const authorUid = await posts.getPostField(pid, 'uid'); // author
-	const allowed = await privileges.posts.can('topics:read', pid, activitypub._constants.uid);
+	const allowed = await privileges.posts.can(
+		'topics:read',
+		pid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating announce of pid ${pid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating announce of pid ${pid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
-	const { to, cc, targets } = await activitypub.buildRecipients({
-		id: pid,
-		to: [activitypub._constants.publicAddress],
-	}, uid ? { uid } : { cid });
+	const { to, cc, targets } = await activitypub.buildRecipients(
+		{
+			id: pid,
+			to: [activitypub._constants.publicAddress],
+		},
+		uid ? { uid } : { cid },
+	);
 	if (!utils.isNumber(authorUid)) {
 		cc.push(authorUid);
 		targets.add(authorUid);
 	}
 
-	const payload = uid ? {
-		id: `${nconf.get('url')}/post/${encodeURIComponent(pid)}#activity/announce/uid/${uid}`,
-		type: 'Announce',
-		actor: `${nconf.get('url')}/uid/${uid}`,
-	} : {
-		id: `${nconf.get('url')}/post/${encodeURIComponent(pid)}#activity/announce/cid/${cid}`,
-		type: 'Announce',
-		actor: `${nconf.get('url')}/category/${cid}`,
-	};
+	const payload = uid
+		? {
+				id: `${nconf.get('url')}/post/${encodeURIComponent(pid)}#activity/announce/uid/${uid}`,
+				type: 'Announce',
+				actor: `${nconf.get('url')}/uid/${uid}`,
+			}
+		: {
+				id: `${nconf.get('url')}/post/${encodeURIComponent(pid)}#activity/announce/cid/${cid}`,
+				type: 'Announce',
+				actor: `${nconf.get('url')}/category/${cid}`,
+			};
 	await activitypub.send(uid ? 'uid' : 'cid', uid || cid, Array.from(targets), {
 		...payload,
 		to,
@@ -361,8 +419,11 @@ Out.flag = enabledCheck(async (uid, flag) => {
 	if (flag.type === 'post' && activitypub.helpers.isUri(flag.targetUid)) {
 		reportedIds.push(flag.targetUid);
 	}
-	const reason = flag.reason ||
-		(flag.reports && flag.reports.filter(report => report.reporter.uid === uid).at(-1).value);
+	const reason =
+		flag.reason ||
+		(flag.reports &&
+			flag.reports.filter((report) => report.reporter.uid === uid).at(-1)
+				.value);
 	await activitypub.send('uid', uid, reportedIds, {
 		id: `${nconf.get('url')}/${flag.type}/${encodeURIComponent(flag.targetId)}#activity/flag/${uid}`,
 		type: 'Flag',
@@ -385,16 +446,25 @@ Out.remove.context = enabledCheck(async (uid, tid) => {
 		return;
 	}
 
-	const allowed = await privileges.categories.can('topics:read', cid, activitypub._constants.uid);
+	const allowed = await privileges.categories.can(
+		'topics:read',
+		cid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating deletion of tid ${tid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating deletion of tid ${tid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
-	const { to, cc, targets } = await activitypub.buildRecipients({
-		to: [activitypub._constants.publicAddress],
-		cc: [],
-	}, { cid });
+	const { to, cc, targets } = await activitypub.buildRecipients(
+		{
+			to: [activitypub._constants.publicAddress],
+			cc: [],
+		},
+		{ cid },
+	);
 
 	await activitypub.send('uid', uid, Array.from(targets), {
 		id: `${nconf.get('url')}/topic/${tid}#activity/remove/${now.getTime()}`,
@@ -415,26 +485,36 @@ Out.move.context = enabledCheck(async (uid, tid) => {
 	const { cid, oldCid } = await topics.getTopicFields(tid, ['cid', 'oldCid']);
 
 	// This check may be revised if inter-community moderation becomes real.
-	const isLocal = id => utils.isNumber(id) && parseInt(id, 10) > 0;
-	if (isLocal(oldCid) && !isLocal(cid)) { // moving to remote/uncategorized
+	const isLocal = (id) => utils.isNumber(id) && parseInt(id, 10) > 0;
+	if (isLocal(oldCid) && !isLocal(cid)) {
+		// moving to remote/uncategorized
 		return Out.remove.context(uid, tid);
 	} else if (
 		(isLocal(cid) && !isLocal(oldCid)) || // stealing, or
-		[cid, oldCid].every(id => !isLocal(id)) // remote-to-remote
+		[cid, oldCid].every((id) => !isLocal(id)) // remote-to-remote
 	) {
 		return;
 	}
 
-	const allowed = await privileges.categories.can('topics:read', cid, activitypub._constants.uid);
+	const allowed = await privileges.categories.can(
+		'topics:read',
+		cid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating move of tid ${tid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating move of tid ${tid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
-	const { to, cc, targets } = await activitypub.buildRecipients({
-		to: [activitypub._constants.publicAddress],
-		cc: [],
-	}, { cid: [cid, oldCid] });
+	const { to, cc, targets } = await activitypub.buildRecipients(
+		{
+			to: [activitypub._constants.publicAddress],
+			cc: [],
+		},
+		{ cid: [cid, oldCid] },
+	);
 
 	await activitypub.send('uid', uid, Array.from(targets), {
 		id: `${nconf.get('url')}/topic/${tid}#activity/move/${now.getTime()}`,
@@ -467,18 +547,28 @@ Out.undo.follow = enabledCheck(async (type, id, actor) => {
 	}
 
 	const [isFollowing, isPending] = await Promise.all([
-		db.isSortedSetMember(type === 'uid' ? `followingRemote:${id}` : `cid:${id}:following`, actor),
-		db.isSortedSetMember(`followRequests:${type === 'uid' ? 'uid' : 'cid'}.${id}`, actor),
+		db.isSortedSetMember(
+			type === 'uid' ? `followingRemote:${id}` : `cid:${id}:following`,
+			actor,
+		),
+		db.isSortedSetMember(
+			`followRequests:${type === 'uid' ? 'uid' : 'cid'}.${id}`,
+			actor,
+		),
 	]);
 
-	if (!isFollowing && !isPending) { // already not following/pending
+	if (!isFollowing && !isPending) {
+		// already not following/pending
 		return;
 	}
 
-	const timestamps = await db.sortedSetsScore([
-		`followRequests:${type}.${id}`,
-		type === 'uid' ? `followingRemote:${id}` : `cid:${id}:following`,
-	], actor);
+	const timestamps = await db.sortedSetsScore(
+		[
+			`followRequests:${type}.${id}`,
+			type === 'uid' ? `followingRemote:${id}` : `cid:${id}:following`,
+		],
+		actor,
+	);
 	const timestamp = timestamps[0] || timestamps[1];
 
 	const object = {
@@ -551,8 +641,11 @@ Out.undo.flag = enabledCheck(async (uid, flag) => {
 	if (flag.type === 'post' && activitypub.helpers.isUri(flag.targetUid)) {
 		reportedIds.push(flag.targetUid);
 	}
-	const reason = flag.reason ||
-		(flag.reports && flag.reports.filter(report => report.reporter.uid === uid).at(-1).value);
+	const reason =
+		flag.reason ||
+		(flag.reports &&
+			flag.reports.filter((report) => report.reporter.uid === uid).at(-1)
+				.value);
 	await activitypub.send('uid', uid, reportedIds, {
 		id: `${nconf.get('url')}/${flag.type}/${encodeURIComponent(flag.targetId)}#activity/undo:flag/${uid}/${Date.now()}`,
 		type: 'Undo',
@@ -582,22 +675,33 @@ Out.undo.announce = enabledCheck(async (type, id, tid) => {
 	}
 
 	const baseUrl = `${nconf.get('url')}/${type === 'uid' ? 'uid' : 'category'}/${id}`;
-	const { uid, mainPid: pid } = await topics.getTopicFields(tid, ['uid', 'mainPid']);
-	const allowed = await privileges.topics.can('topics:read', tid, activitypub._constants.uid);
+	const { uid, mainPid: pid } = await topics.getTopicFields(tid, [
+		'uid',
+		'mainPid',
+	]);
+	const allowed = await privileges.topics.can(
+		'topics:read',
+		tid,
+		activitypub._constants.uid,
+	);
 	if (!allowed) {
-		activitypub.helpers.log(`[activitypub/api] Not federating announce of pid ${pid} to the fediverse due to privileges.`);
+		activitypub.helpers.log(
+			`[activitypub/api] Not federating announce of pid ${pid} to the fediverse due to privileges.`,
+		);
 		return;
 	}
 
-	const { to, cc, targets } = await activitypub.buildRecipients({
-		id: pid,
-		to: [activitypub._constants.publicAddress],
-		cc: [`${baseUrl}/followers`, uid],
-	}, {
-		uid: type === 'uid' && id,
-		cid: type === 'cid' && id,
-	});
-
+	const { to, cc, targets } = await activitypub.buildRecipients(
+		{
+			id: pid,
+			to: [activitypub._constants.publicAddress],
+			cc: [`${baseUrl}/followers`, uid],
+		},
+		{
+			uid: type === 'uid' && id,
+			cid: type === 'cid' && id,
+		},
+	);
 
 	// Just undo the announce.
 	await activitypub.send(type, id, Array.from(targets), {

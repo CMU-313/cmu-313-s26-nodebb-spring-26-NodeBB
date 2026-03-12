@@ -66,24 +66,34 @@ exports.doTopicAction = async function (action, event, caller, { tids }) {
 
 	const uids = await user.getUidsFromSet('users:online', 0, -1);
 
-	await Promise.all(tids.map(async (tid) => {
-		const { title, cid, mainPid } = await topics.getTopicFields(tid, ['title', 'cid', 'mainPid']);
-		const data = await topics.tools[action](tid, caller.uid);
-		const notifyUids = await privileges.categories.filterUids('topics:read', data.cid, uids);
-		socketHelpers.emitToUids(event, data, notifyUids);
-		await logTopicAction(action, caller, tid, title);
+	await Promise.all(
+		tids.map(async (tid) => {
+			const { title, cid, mainPid } = await topics.getTopicFields(tid, [
+				'title',
+				'cid',
+				'mainPid',
+			]);
+			const data = await topics.tools[action](tid, caller.uid);
+			const notifyUids = await privileges.categories.filterUids(
+				'topics:read',
+				data.cid,
+				uids,
+			);
+			socketHelpers.emitToUids(event, data, notifyUids);
+			await logTopicAction(action, caller, tid, title);
 
-		switch(action) {
-			case 'delete': // falls through
-			case 'purge': {
-				if (utils.isNumber(cid) && parseInt(cid, 10) > 0) {
-					activitypub.out.remove.context(caller.uid, tid); // 7888-style
-					activitypub.out.delete.note(caller.uid, mainPid); // 1b12-style
-					activitypub.out.undo.announce('cid', cid, tid); // microblogs
+			switch (action) {
+				case 'delete': // falls through
+				case 'purge': {
+					if (utils.isNumber(cid) && parseInt(cid, 10) > 0) {
+						activitypub.out.remove.context(caller.uid, tid); // 7888-style
+						activitypub.out.delete.note(caller.uid, mainPid); // 1b12-style
+						activitypub.out.undo.announce('cid', cid, tid); // microblogs
+					}
 				}
 			}
-		}
-	}));
+		}),
+	);
 };
 
 async function logTopicAction(action, req, tid, title) {
@@ -101,7 +111,13 @@ async function logTopicAction(action, req, tid, title) {
 	});
 }
 
-exports.postCommand = async function (caller, command, eventName, notification, data) {
+exports.postCommand = async function (
+	caller,
+	command,
+	eventName,
+	notification,
+	data,
+) {
 	if (!caller.uid) {
 		throw new Error('[[error:not-logged-in]]');
 	}
@@ -138,7 +154,13 @@ exports.postCommand = async function (caller, command, eventName, notification, 
 		data: data,
 		uid: caller.uid,
 	});
-	return await executeCommand(caller, command, eventName, notification, filteredData.data);
+	return await executeCommand(
+		caller,
+		command,
+		eventName,
+		notification,
+		filteredData.data,
+	);
 };
 
 async function executeCommand(caller, command, eventName, notification, data) {
@@ -169,7 +191,12 @@ async function executeCommand(caller, command, eventName, notification, data) {
 
 			default: {
 				if (notification) {
-					socketHelpers.sendNotificationToPostOwner(data.pid, caller.uid, command, notification);
+					socketHelpers.sendNotificationToPostOwner(
+						data.pid,
+						caller.uid,
+						command,
+						notification,
+					);
 				}
 				break;
 			}

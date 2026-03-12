@@ -8,17 +8,21 @@ module.exports = {
 	timestamp: Date.UTC(2025, 11, 11),
 	method: async function () {
 		const { progress } = this;
-		await batch.processSortedSet('usersRemote:lastCrawled', async (uids) => {
-			const readKeys = uids.map(uid => `uid:${uid}:tids_read`);
-			const voteKeys = uids.map(uid => `uid:${uid}:upvote`);
+		await batch.processSortedSet(
+			'usersRemote:lastCrawled',
+			async (uids) => {
+				const readKeys = uids.map((uid) => `uid:${uid}:tids_read`);
+				const voteKeys = uids.map((uid) => `uid:${uid}:upvote`);
 
-			const combined = readKeys.concat(voteKeys);
+				const combined = readKeys.concat(voteKeys);
 
-			await db.deleteAll(combined);
-			progress.incr(uids.length);
-		}, {
-			batch: 500,
-			progress,
-		});
+				await db.deleteAll(combined);
+				progress.incr(uids.length);
+			},
+			{
+				batch: 500,
+				progress,
+			},
+		);
 	},
 };

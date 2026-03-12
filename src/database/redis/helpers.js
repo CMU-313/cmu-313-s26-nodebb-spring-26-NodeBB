@@ -18,7 +18,7 @@ helpers.resultsToBool = function (results) {
 
 helpers.objectFieldsToString = function (obj) {
 	const stringified = Object.fromEntries(
-		Object.entries(obj).map(([key, value]) => [key, String(value)])
+		Object.entries(obj).map(([key, value]) => [key, String(value)]),
 	);
 	return stringified;
 };
