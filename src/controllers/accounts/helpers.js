@@ -43,6 +43,7 @@ helpers.getUserDataByUserSlug = async function (userslug, callerUID, query = {})
 	let { userData } = results;
 	const { userSettings, isAdmin, isGlobalModerator, isModerator, canViewInfo } = results;
 	const isSelf = parseInt(callerUID, 10) === parseInt(userData.uid, 10);
+	userData.privateProfile = !!userSettings.privateProfile;
 
 	if (meta.config['reputation:disabled']) {
 		delete userData.reputation;
@@ -80,6 +81,8 @@ helpers.getUserDataByUserSlug = async function (userslug, callerUID, query = {})
 	userData.isAdminOrGlobalModerator = isAdmin || isGlobalModerator;
 	userData.isAdminOrGlobalModeratorOrModerator = isAdmin || isGlobalModerator || isModerator;
 	userData.isSelfOrAdminOrGlobalModerator = isSelf || isAdmin || isGlobalModerator;
+	userData.canViewProfileContent = !userData.privateProfile ||
+		userData.isSelfOrAdminOrGlobalModerator || results.isFollowing;
 	userData.canEdit = results.canEdit;
 	userData.canBan = results.canBanUser;
 	userData.canMute = results.canMuteUser;
@@ -276,6 +279,9 @@ async function getCounts(userData, callerUID) {
 		promises.categoriesWatched = user.getWatchedCategories(uid);
 		promises.tagsWatched = db.sortedSetCard(`uid:${uid}:followed_tags`);
 		promises.blocks = user.getUserField(userData.uid, 'blocksCount');
+		if (userData.isSelf) {
+			promises.followRequests = user.getIncomingFollowRequestCount(uid);
+		}
 	}
 	const counts = await utils.promiseParallel(promises);
 	counts.posts = isRemote ? userData.postcount : counts.posts;
@@ -283,6 +289,7 @@ async function getCounts(userData, callerUID) {
 	counts.groups = userData.groups.length;
 	counts.following = userData.followingCount;
 	counts.followers = userData.followerCount;
+	counts.followRequests = counts.followRequests || 0;
 	userData.blocksCount = counts.blocks || 0; // for backwards compatibility, remove in 1.16.0
 	userData.counts = counts;
 }

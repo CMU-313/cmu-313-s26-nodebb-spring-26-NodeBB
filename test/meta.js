@@ -387,6 +387,22 @@ describe('meta', () => {
 				});
 			});
 		});
+
+		describe('disallowed websites (post link domains)', () => {
+			it('should include disallowedWebsites in config with default empty string', async () => {
+				const data = await meta.configs.getFields(['disallowedWebsites']);
+				assert.strictEqual(typeof data.disallowedWebsites, 'string');
+				assert.strictEqual(data.disallowedWebsites, '');
+			});
+
+			it('should set and get disallowedWebsites', async () => {
+				await meta.configs.setMultiple({
+					disallowedWebsites: '.com,bad-site.org',
+				});
+				const data = await meta.configs.getFields(['disallowedWebsites']);
+				assert.strictEqual(data.disallowedWebsites, '.com,bad-site.org');
+			});
+		});
 	});
 
 

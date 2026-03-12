@@ -105,6 +105,9 @@ Settings:
     notificationType_follow:
       type: string
       description: Notification type for another user following you
+    notificationType_follow-request:
+      type: string
+      description: Notification type for follow requests (when profile is private)
     notificationType_group-invite:
       type: string
       description: Notification type for group invitations
@@ -141,6 +144,9 @@ Settings:
     notificationType_group-request-membership:
       type: string
       description: Notification type for group membership requests
+    privateProfile:
+      type: boolean
+      description: Make user profile private
     uid:
       type: number
       description: A user identifier
@@ -167,6 +173,7 @@ Settings:
     - notificationType_upvote
     - notificationType_new-topic
     - notificationType_follow
+    - notificationType_follow-request
     - notificationType_group-invite
     - notificationType_group-leave
     - upvoteNotifFreq
@@ -177,4 +184,5 @@ Settings:
     - notificationType_new-user-flag
     - categoryWatchState
     - notificationType_group-request-membership
+    - privateProfile
     - uid

@@ -39,6 +39,18 @@ module.exports = function (Posts) {
 		if (data.handle && !parseInt(uid, 10)) {
 			postData.handle = data.handle;
 		}
+		if (data.anonymous) {
+			postData.anonymous = data.anonymous;
+		}
+		if (typeof data.hasDisallowedContent === 'boolean') {
+			postData.hasDisallowedContent = data.hasDisallowedContent ? 1 : 0;
+		}
+		if (typeof data.matchedDisallowedRule === 'string') {
+			postData.matchedDisallowedRule = data.matchedDisallowedRule;
+		}
+		if (data.authorized) {
+			postData.authorized = data.authorized;
+		}
 		if (_activitypub) {
 			if (_activitypub.url) {
 				postData.url = _activitypub.url;
@@ -69,10 +81,10 @@ module.exports = function (Posts) {
 		}
 
 		({ post: postData } = await plugins.hooks.fire('filter:post.create', { post: postData, data: data }));
-		await db.setObject(`post:${postData.pid}`, postData);
 
 		const topicData = await topics.getTopicFields(tid, ['cid', 'pinned']);
 		postData.cid = topicData.cid;
+		await db.setObject(`post:${postData.pid}`, postData);
 
 		await Promise.all([
 			db.sortedSetAdd('posts:pid', timestamp, postData.pid),

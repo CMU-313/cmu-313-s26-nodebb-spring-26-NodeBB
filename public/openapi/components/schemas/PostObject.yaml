@@ -155,6 +155,15 @@ PostObject:
       type: boolean
     replies:
       type: number
+    anonymous:
+      type: number
+    hasDisallowedContent:
+      type: number
+    matchedDisallowedRule:
+      type: string
+      nullable: true
+    showPrivateIndicator:
+      type: number
 PostDataObject:
   description: The output as returned from `Posts.getPostsData`
   allOf:
@@ -168,6 +177,12 @@ PostDataObject:
         tid:
           type: number
           description: A topic identifier
+        cid:
+          oneOf:
+            - type: number
+            - type: string
+          description: A category identifier (present when post is loaded in topic context)
+          nullable: true
         content:
           type: string
         timestamp:
@@ -182,11 +197,19 @@ PostDataObject:
           type: number
         announces:
           type: number
+        anonymous:
+          type: number
+        authorized:
+          type: boolean
+        showPrivateIndicator:
+          type: number
         bookmarks:
           type: number
         deleterUid:
           type: number
         edited:
+          type: number
+        hasDisallowedContent:
           type: number
         timestampISO:
           type: string
