@@ -14,6 +14,7 @@ const meta = require('../meta');
 const events = require('../events');
 const privileges = require('../privileges');
 const activitypub = require('../activitypub');
+const anonymous = require('../posts/anonymous');
 const apiHelpers = require('./helpers');
 const websockets = require('../socket.io');
 const socketHelpers = require('../socket.io/helpers');
@@ -36,6 +37,10 @@ postsAPI.get = async function (caller, data) {
 
 	Object.assign(post, voted);
 	post.ip = userPrivilege.isAdminOrMod ? post.ip : undefined;
+	if (anonymous.isAnonymousPost(post)) {
+		anonymous.overrideUserDisplay(post, { useThreadAlias: false });
+		delete post.realUid;
+	}
 
 	const selfPost = caller.uid && caller.uid === parseInt(post.uid, 10);
 	if (post.deleted && !(userPrivilege.isAdminOrMod || selfPost)) {
@@ -64,6 +69,9 @@ postsAPI.getSummary = async (caller, { pid }) => {
 
 	const postsData = await posts.getPostSummaryByPids([pid], caller.uid, { stripTags: false });
 	posts.modifyPostByPrivilege(postsData[0], topicPrivileges);
+	if (postsData[0] && anonymous.isAnonymousPost(postsData[0])) {
+		delete postsData[0].realUid;
+	}
 	return postsData[0];
 };
 
@@ -471,6 +479,48 @@ postsAPI.bookmark = async function (caller, data) {
 
 postsAPI.unbookmark = async function (caller, data) {
 	return await apiHelpers.postCommand(caller, 'unbookmark', 'bookmarked', '', data);
+};
+
+/*
+ * Endorse/Unendorse API handlers
+ * Sets the 'endorsed' field on a post (0 or 1) and emits a real-time websocket event
+ * so all clients viewing the topic see the change immediately.
+ * Requires the global 'posts:endorse' privilege (configurable in Admin > Manage > Privileges > Moderation tab).
+ */
+postsAPI.endorse = async function (caller, data) {
+	if (!data || !data.pid) {
+		throw new Error('[[error:invalid-data]]');
+	}
+	const canEndorse = await privileges.global.can('posts:endorse', caller.uid);
+	if (!canEndorse) {
+		throw new Error('[[error:no-privileges]]');
+	}
+	const exists = await posts.exists(data.pid);
+	if (!exists) {
+		throw new Error('[[error:invalid-pid]]');
+	}
+	await posts.setPostField(data.pid, 'endorsed', 1);
+	const tid = await posts.getPostField(data.pid, 'tid');
+	websockets.in(`topic_${tid}`).emit('event:post_endorsed', { pid: data.pid, endorsed: 1 });
+	return { pid: data.pid, endorsed: 1 };
+};
+
+postsAPI.unendorse = async function (caller, data) {
+	if (!data || !data.pid) {
+		throw new Error('[[error:invalid-data]]');
+	}
+	const canEndorse = await privileges.global.can('posts:endorse', caller.uid);
+	if (!canEndorse) {
+		throw new Error('[[error:no-privileges]]');
+	}
+	const exists = await posts.exists(data.pid);
+	if (!exists) {
+		throw new Error('[[error:invalid-pid]]');
+	}
+	await posts.setPostField(data.pid, 'endorsed', 0);
+	const tid = await posts.getPostField(data.pid, 'tid');
+	websockets.in(`topic_${tid}`).emit('event:post_endorsed', { pid: data.pid, endorsed: 0 });
+	return { pid: data.pid, endorsed: 0 };
 };
 
 async function diffsPrivilegeCheck(pid, uid) {
