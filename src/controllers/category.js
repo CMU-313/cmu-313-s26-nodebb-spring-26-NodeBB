@@ -9,6 +9,7 @@ const db = require('../database');
 const privileges = require('../privileges');
 const user = require('../user');
 const categories = require('../categories');
+const topics = require('../topics'); // Add topics module for getTagTopicCountInCategory function
 const meta = require('../meta');
 const activitypub = require('../activitypub');
 const pagination = require('../pagination');
@@ -22,7 +23,7 @@ const categoryController = module.exports;
 const url = nconf.get('url');
 const relative_path = nconf.get('relative_path');
 const validSorts = [
-	'recently_replied', 'recently_created', 'most_posts', 'most_votes', 'most_views',
+	'recently_replied', 'recently_created', 'most_posts', 'most_votes', 'most_views', 'least_replied',
 ];
 
 categoryController.get = async function (req, res, next) {
@@ -117,6 +118,7 @@ categoryController.get = async function (req, res, next) {
 
 	categories.modifyTopicsByPrivilege(categoryData.topics, userPrivileges);
 	categoryData.tagWhitelist = categories.filterTagWhitelist(categoryData.tagWhitelist, userPrivileges.isAdminOrMod);
+	await attachCountsToCategoryTags(categoryData);
 
 	const allCategories = [];
 	categories.flattenCategories(allCategories, categoryData.children);
@@ -150,6 +152,8 @@ categoryController.get = async function (req, res, next) {
 	categoryData.selectedTag = tagData.selectedTag;
 	categoryData.selectedTags = tagData.selectedTags;
 	categoryData.sortOptionLabel = `[[topic:${validator.escape(String(sort)).replace(/_/g, '-')}]]`;
+	categoryData.filters = helpers.buildCategoryFilters(categoryData.slug, req.query.filter || '', req.query);
+	categoryData.selectedFilter = categoryData.filters.find(f => f && f.selected);
 
 	if (utils.isNumber(categoryData.cid) && !meta.config['feeds:disableRSS']) {
 		categoryData.rssFeedUrl = `${url}/category/${categoryData.cid}.rss`;
@@ -188,6 +192,38 @@ categoryController.get = async function (req, res, next) {
 
 	res.render('category', categoryData);
 };
+
+// Returns #topics in category "cid" that have the tag "tag"
+async function getTagTopicCountInCategory(tag, cid) { 
+	const key = `tag:${String(tag).toLowerCase()}:topics`;
+	const tids = await db.getSortedSetMembers(key); 
+	if (!tids || tids.length === 0) { 
+		return 0; 
+	} 
+	const topicData = await topics.getTopicsFields(tids, ['cid']); 
+	let count = 0; 
+	for (const t of topicData) { 
+		if (t && String(t.cid) === String(cid)) { 
+			count += 1; 
+		} 
+	} 
+	return count; 
+} 
+
+// Iterates through the category tags and triggers the counting logic 
+async function attachCountsToCategoryTags(categoryData) {
+	if (!Array.isArray(categoryData.tags) || !categoryData.tags.length) {
+		return;
+	}
+	const { cid } = categoryData;
+	const tagNames = categoryData.tags.map(t => t && (t.value || t.name)).filter(Boolean);
+	const counts = await Promise.all(tagNames.map(tag => getTagTopicCountInCategory(tag, cid)));
+	
+	categoryData.tags.forEach((t, i) => {
+		t.countInCategory = counts[i] || 0;
+	});
+}
+
 
 async function buildBreadcrumbs(req, categoryData) {
 	const breadcrumbs = [
@@ -268,3 +304,7 @@ function addTags(categoryData, res, currentPage) {
 		});
 	}
 }
+module.exports._test = {
+	getTagTopicCountInCategory,
+	attachCountsToCategoryTags,
+};
