@@ -63,6 +63,10 @@
 					<span data-editor="{posts.editor.userslug}" component="post/editor" class="visually-hidden">[[global:last-edited-by, {posts.editor.username}]] <span class="timeago" title="{isoTimeToLocaleString(posts.editedISO, config.userLang)}"></span></span>
 				</div>
 
+				{{{ if posts.supportedByInstructor }}}
+			<span class="badge bg-success rounded-1">Supported by Instructor</span>
+			{{{ end }}}
+
 				{{{ if posts.user.custom_profile_info.length }}}
 				<div>
 					<span>
@@ -109,6 +113,56 @@
 				{{{ end }}}
 				<div component="post/actions" class="d-flex flex-grow-1 align-items-center justify-content-end gap-1 post-tools">
 					<!-- IMPORT partials/topic/reactions.tpl -->
+
+					<!-- Resolved/Unresolved Status/Button (only in comments and feedback category) -->
+					{{{ if (cid == "4") }}}
+						{{{ if posts.isTA }}}
+							<button component="post/resolve" 
+									class="btn btn-ghost btn-sm resolve-toggle {{{ if posts.isResolved }}}resolved{{{ end }}}" 
+									data-pid="{posts.pid}"
+									data-resolved="{{{ if posts.isResolved }}}true{{{ else }}}false{{{ end }}}"
+									title="{{{ if posts.isResolved }}}[[topic:mark-unresolved]]{{{ else }}}[[topic:mark-resolved]]{{{ end }}}">
+								<i class="fa fa-fw {{{ if posts.isResolved }}}fa-check-circle text-success{{{ else }}}fa-circle-o text-muted{{{ end }}}"></i>
+								<span class="d-none d-md-inline">{{{ if posts.isResolved }}}Resolved{{{ else }}}Unresolved{{{ end }}}</span>
+							</button>
+
+						{{{ else }}}
+							<span class="btn btn-ghost btn-sm" style="cursor: default; opacity: 1;">
+								<i class="fa fa-fw {{{ if posts.isResolved }}}fa-check-circle text-success{{{ else }}}fa-circle-o text-muted{{{ end }}}"></i>
+								<span class="d-none d-md-inline">{{{ if posts.isResolved }}}Resolved{{{ else }}}Unresolved{{{ end }}}</span>
+							</span>
+						{{{ end }}}
+
+					{{{ end }}}
+					<!-- Viewers Dropdown (Admin/TA only, main post only, announcements only) -->
+					<!-- IF privileges.isAdminOrMod -->
+					<!-- IF @first -->
+					<div class="dropdown" component="post/viewers-dropdown" data-cid="{cid}">
+						<button class="btn btn-ghost btn-sm dropdown-toggle" 
+								component="post/viewers-toggle" 
+								data-bs-toggle="dropdown" 
+								data-pid="{posts.pid}"
+								title="View who has seen this announcement">
+							<i class="fa fa-fw fa-eye text-primary"></i>
+							<span class="d-none d-md-inline" component="post/viewer-count">0 views</span>
+						</button>
+						<ul class="dropdown-menu dropdown-menu-end p-2" 
+							component="post/viewers-list" 
+							style="min-width: 280px; max-height: 400px; overflow-y: auto;">
+							<li class="dropdown-header px-2">
+								<i class="fa fa-eye me-1"></i>
+								Viewed by:
+							</li>
+							<li><hr class="dropdown-divider my-1"></li>
+							<div component="post/viewers-content">
+								<li class="px-3 py-2 text-muted text-xs text-center">
+									<i class="fa fa-spinner fa-spin"></i> Loading...
+								</li>
+							</div>
+						</ul>
+					</div>
+					<!-- ENDIF @first -->
+<!-- ENDIF privileges.isAdminOrMod -->
 					<a component="post/reply" href="#" class="btn btn-ghost btn-sm {{{ if !privileges.topics:reply }}}hidden{{{ end }}}" title="[[topic:reply]]"><i class="fa fa-fw fa-reply text-primary"></i></a>
 					<a component="post/quote" href="#" class="btn btn-ghost btn-sm {{{ if !privileges.topics:reply }}}hidden{{{ end }}}" title="[[topic:quote]]"><i class="fa fa-fw fa-quote-right text-primary"></i></a>
 

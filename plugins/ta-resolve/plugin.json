@@ -1,0 +1,25 @@
+{
+    "id": "nodebb-plugin-ta-resolve",
+    "name": "TA Resolve & Archive",
+    "description": "Allows TAs to resolve questions and archives them.",
+    "library": "./library.js",
+    "scripts": [
+        "./public/ta-resolve-composer.js"
+    ],
+    "hooks": [
+        { "hook": "filter:topic.create", "method": "setTopicDefault" },
+        { "hook": "filter:post.create", "method": "autoApproveAdminPosts" },
+        { "hook": "filter:topics.get", "method": "appendResolveStatusAndSort" },
+        { "hook": "static:app.load", "method": "init" },
+        { "hook": "filter:topic.get", "method": "appendTAPrivileges" },
+        { "hook": "filter:post.tools", "method": "addSupportAnswerTool" },
+        { "hook": "filter:topics.addPostData", "method": "normalizeSupportedByInstructor" },
+        { "hook": "filter:post.getPostSummaryByPids", "method": "normalizeSupportedByInstructorSummary" },
+
+        { "hook": "filter:post.create", "method": "saveAnonymousPost" },
+        { "hook": "filter:topic.create", "method": "saveAnonymousTopic" },
+
+        { "hook": "filter:post.getPosts", "method": "obfuscateAnonymousPosts" },
+        { "hook": "filter:topics.get", "method": "obfuscateAnonymousTopics" }
+    ]
+}

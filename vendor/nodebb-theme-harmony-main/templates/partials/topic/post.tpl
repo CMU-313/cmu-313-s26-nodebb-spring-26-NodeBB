@@ -63,6 +63,10 @@
 					<span data-editor="{posts.editor.userslug}" component="post/editor" class="visually-hidden">[[global:last-edited-by, {posts.editor.username}]] <span class="timeago" title="{isoTimeToLocaleString(posts.editedISO, config.userLang)}"></span></span>
 				</div>
 
+				{{{ if posts.supportedByInstructor }}}
+			<span class="badge bg-success rounded-1">Supported by Instructor</span>
+			{{{ end }}}
+
 				{{{ if posts.user.custom_profile_info.length }}}
 				<div>
 					<span>
