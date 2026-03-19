@@ -13,6 +13,7 @@ export default defineConfig([
 	{
 		ignores: [
 			'node_modules/',
+			'.archiver_shadow/',
 			'.project',
 			'.vagrant',
 			'.DS_Store',
@@ -29,6 +30,8 @@ export default defineConfig([
 			'test/files/',
 			'*.min.js',
 			'install/docker/',
+			'**/*_jalangi_.js',
+			'**/*_jalangi_.json',
 		],
 	},
 	// tests

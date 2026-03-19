@@ -37,7 +37,7 @@
 				</h1>
 
 				<div class="topic-info d-flex gap-2 align-items-center flex-wrap {{{ if config.theme.centerHeaderElements }}}justify-content-center{{{ end }}}">
-					<span component="topic/labels" class="d-flex gap-2 {{{ if (!scheduled && (!pinned && (!locked && (!icons.length && (!oldCid || (oldCid == "-1")))))) }}}hidden{{{ end }}}">
+					<span component="topic/labels" class="d-flex gap-2 {{{ if (!scheduled && (!pinned && (!locked && (!resolved && (!targetRole && (!icons.length && (!oldCid || (oldCid == "-1")))))))) }}}hidden{{{ end }}}">
 						<span component="topic/scheduled" class="badge badge border border-gray-300 text-body {{{ if !scheduled }}}hidden{{{ end }}}">
 							<i class="fa fa-clock-o"></i> [[topic:scheduled]]
 						</span>
@@ -47,11 +47,18 @@
 						<span component="topic/locked" class="badge badge border border-gray-300 text-body {{{ if !locked }}}hidden{{{ end }}}">
 							<i class="fa fa-lock"></i> [[topic:locked]]
 						</span>
+						<span component="topic/resolved-badge" class="badge badge border border-gray-300 text-body {{{ if !resolved }}}hidden{{{ end }}}">
+							<i class="fa fa-check-circle"></i> [[topic:resolved]]
+						</span>
+						<span component="topic/instructor-only-badge" class="badge badge border border-warning text-warning {{{ if !targetRole }}}hidden{{{ end }}}">
+							<i class="fa fa-graduation-cap"></i> [[topic:instructor-only]]
+						</span>
 						<a component="topic/moved" href="{config.relative_path}/category/{oldCid}" class="badge badge border border-gray-300 text-body text-decoration-none {{{ if (!oldCid || (oldCid == "-1")) }}}hidden{{{ end }}}">
 							<i class="fa fa-arrow-circle-right"></i> {{{ if privileges.isAdminOrMod }}}[[topic:moved-from, {oldCategory.name}]]{{{ else }}}[[topic:moved]]{{{ end }}}
 						</a>
 						{{{each icons}}}<span class="lh-1">{@value}</span>{{{end}}}
 					</span>
+					<!-- IMPORT partials/topic/resolve-control.tpl -->
 					{buildCategoryLabel(category, "a", "border")}
 					<div data-tid="{./tid}" component="topic/tags" class="lh-1 tags tag-list d-flex flex-wrap hidden-xs hidden-empty gap-2"><!-- IMPORT partials/topic/tags.tpl --></div>
 					<div class="d-flex gap-2" component="topic/stats"><!-- IMPORT partials/topic/stats.tpl --></div>
@@ -61,7 +68,7 @@
 		</div>
 
 		<div class="row mb-4 mb-lg-0">
-			<div class="topic {{{ if widgets.sidebar.length }}}col-lg-9 col-sm-12{{{ else }}}col-lg-12{{{ end }}}">
+			<div class="topic {{{ if resolved }}}topic-resolved{{{ end }}} {{{ if widgets.sidebar.length }}}col-lg-9 col-sm-12{{{ else }}}col-lg-12{{{ end }}}">
 				<!-- IMPORT partials/post_bar.tpl -->
 				{{{ if merger }}}
 				<!-- IMPORT partials/topic/merged-message.tpl -->
@@ -107,6 +114,7 @@
 								{{{ if config.theme.topicSidebarTools }}}
 								<div class="d-flex flex-column gap-2" style="width: 170px;">
 									<!-- IMPORT partials/topic/reply-button.tpl -->
+									<!-- IMPORT partials/topic/resolve-control.tpl -->
 									<!-- IMPORT partials/topic/mark-unread.tpl -->
 									<!-- IMPORT partials/topic/watch.tpl -->
 									<!-- IMPORT partials/topic/sort.tpl -->
