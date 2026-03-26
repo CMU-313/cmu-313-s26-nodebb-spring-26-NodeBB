@@ -10,6 +10,7 @@ const events = require('../events');
 const batch = require('../batch');
 const activitypub = require('../activitypub');
 const utils = require('../utils');
+const { isUserInRole } = require('../user/roles');
 
 const apiHelpers = require('./helpers');
 
@@ -67,6 +68,17 @@ topicsAPI.create = async function (caller, data) {
 		}
 	}
 
+	if (payload.targetRole) {
+		const [isAdmin, isTA, isProfessor] = await Promise.all([
+			user.isAdministrator(caller.uid),
+			isUserInRole(caller.uid, 'ta'),
+			isUserInRole(caller.uid, 'professor'),
+		]);
+		if (!isAdmin && !isTA && !isProfessor) {
+			delete payload.targetRole;
+		}
+	}
+
 	await meta.blacklist.test(caller.ip);
 	const shouldQueue = await posts.shouldQueue(caller.uid, payload);
 	if (shouldQueue) {
@@ -93,6 +105,17 @@ topicsAPI.reply = async function (caller, data) {
 	const payload = { ...data };
 	delete payload.pid;
 	apiHelpers.setDefaultPostData(caller, payload);
+
+	if (payload.targetRole) {
+		const [isAdmin, isTA, isProfessor] = await Promise.all([
+			user.isAdministrator(caller.uid),
+			isUserInRole(caller.uid, 'ta'),
+			isUserInRole(caller.uid, 'professor'),
+		]);
+		if (!isAdmin && !isTA && !isProfessor) {
+			delete payload.targetRole;
+		}
+	}
 
 	await meta.blacklist.test(caller.ip);
 	const shouldQueue = await posts.shouldQueue(caller.uid, payload);
@@ -161,6 +184,20 @@ topicsAPI.lock = async function (caller, data) {
 
 topicsAPI.unlock = async function (caller, data) {
 	await doTopicAction('unlock', 'event:topic_unlocked', caller, {
+		tids: data.tids,
+	});
+};
+
+// Broadcasts resolve action and delegates permission/data updates to topics.tools.resolve.
+topicsAPI.resolve = async function (caller, data) {
+	await doTopicAction('resolve', 'event:topic_resolved', caller, {
+		tids: data.tids,
+	});
+};
+
+// Broadcasts unresolve action and delegates permission/data updates to topics.tools.unresolve.
+topicsAPI.unresolve = async function (caller, data) {
+	await doTopicAction('unresolve', 'event:topic_unresolved', caller, {
 		tids: data.tids,
 	});
 };

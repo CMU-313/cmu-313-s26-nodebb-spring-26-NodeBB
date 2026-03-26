@@ -18,9 +18,17 @@ PostObject:
         For posts received via ActivityPub, it is the url of the original piece of content.
     content:
       type: string
+    isEnglish:
+      type: boolean
+    translatedContent:
+      type: string
     sourceContent:
       type: string
       nullable: true
+    targetRole:
+      type: string
+      nullable: true
+      description: If set, restricts post visibility to users in that role (e.g. "ta" or "professor")
     uid:
       type: number
       description: A user identifier
@@ -169,6 +177,10 @@ PostDataObject:
           type: number
           description: A topic identifier
         content:
+          type: string
+        isEnglish:
+          type: boolean
+        translatedContent:
           type: string
         timestamp:
           type: number
