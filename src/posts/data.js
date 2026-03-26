@@ -8,6 +8,7 @@ const intFields = [
 	'uid', 'pid', 'tid', 'deleted', 'timestamp',
 	'upvotes', 'downvotes', 'deleterUid', 'edited',
 	'replies', 'bookmarks', 'announces',
+	'isQuestion', 'answered', 'notAnswered',
 ];
 
 module.exports = function (Posts) {
@@ -16,7 +17,17 @@ module.exports = function (Posts) {
 			return [];
 		}
 		const keys = pids.map(pid => `post:${pid}`);
+		if (fields.includes('uid')) {
+			fields.push('anonymous');
+		}
 		const postData = await db.getObjects(keys, fields);
+		postData.forEach(
+			(post) => {
+				if (post?.anonymous == undefined || post?.anonymous == null) {
+					delete post?.anonymous;
+				}
+			}
+		);
 		const result = await plugins.hooks.fire('filter:post.getFields', {
 			pids: pids,
 			posts: postData,
@@ -77,6 +88,12 @@ function modifyPost(post, fields) {
 			} catch (err) {
 				post.uploads = [];
 			}
+		}
+		// Mark post as "English" if decided by translator service or if it has no info
+		post.isEnglish = post.isEnglish == 'true' || post.isEnglish === undefined;
+		// If translatedContent is undefined, default to empty string (no translation needed for English posts)
+		if (post.translatedContent === undefined) {
+			post.translatedContent = '';
 		}
 	}
 }

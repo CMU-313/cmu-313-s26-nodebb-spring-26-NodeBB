@@ -12,6 +12,7 @@ const intFields = [
 	'tid', 'cid', 'uid', 'mainPid', 'postcount',
 	'viewcount', 'postercount', 'followercount',
 	'deleted', 'locked', 'pinned', 'pinExpiry',
+	'isQuestion', 'answered', 'notAnswered',
 	'timestamp', 'upvotes', 'downvotes',
 	'lastposttime', 'deleterUid',
 ];
@@ -25,6 +26,10 @@ module.exports = function (Topics) {
 		// "scheduled" is derived from "timestamp"
 		if (fields.includes('scheduled') && !fields.includes('timestamp')) {
 			fields.push('timestamp');
+		}
+
+		if (fields.includes('uid')) {
+			fields.push('anonymous');
 		}
 
 		const keys = tids.map(tid => `topic:${tid}`);

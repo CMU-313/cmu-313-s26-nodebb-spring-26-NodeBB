@@ -18,6 +18,10 @@ PostObject:
         For posts received via ActivityPub, it is the url of the original piece of content.
     content:
       type: string
+    isEnglish:
+      type: boolean
+    translatedContent:
+      type: string
     sourceContent:
       type: string
       nullable: true
@@ -74,58 +78,70 @@ PostObject:
             icon
           example: "#f44336"
     topic:
-      type: object
-      properties:
-        uid:
-          type: number
-          description: A user identifier
-        tid:
-          type: number
-          description: A topic identifier
-        title:
-          type: string
-        cid:
-          type: number
-          description: A category identifier
-        slug:
-          type: string
-        deleted:
-          type: number
-        scheduled:
-          type: number
-        timestamp:
-          type: number
-        timestampISO:
-          type: string
-          description: An ISO 8601 formatted date string (complementing `timestamp`)
-        postcount:
-          type: number
-        mainPid:
-          type: number
-          description: The post id of the first post in this topic (also called the
-            "original post")
-        teaserPid:
-          type: number
-          description: The post id of the teaser (the most recent post, depending on settings)
-          nullable: true
-        titleRaw:
-          type: string
-        oldTitle:
-          type: string
-        isMainPost:
-          type: boolean
-        renamed:
-          type: boolean
-        tags:
-          type: array
-          items:
-            $ref: ../../components/schemas/TagObject.yaml#/TagObject
-      required:
-        - uid
-        - tid
-        - cid
-        - title
-        - slug
+      allOf:
+      - type: object
+        properties:
+          uid:
+            type: number
+            description: A user identifier
+          tid:
+            type: number
+            description: A topic identifier
+          title:
+            type: string
+          cid:
+            type: number
+            description: A category identifier
+          slug:
+            type: string
+          deleted:
+            type: number
+          scheduled:
+            type: number
+          timestamp:
+            type: number
+          timestampISO:
+            type: string
+            description: An ISO 8601 formatted date string (complementing `timestamp`)
+          postcount:
+            type: number
+          mainPid:
+            type: number
+            description: The post id of the first post in this topic (also called the
+              "original post")
+          teaserPid:
+            type: number
+            description: The post id of the teaser (the most recent post, depending on settings)
+            nullable: true
+          titleRaw:
+            type: string
+          oldTitle:
+            type: string
+          isMainPost:
+            type: boolean
+          renamed:
+            type: boolean
+          tags:
+            type: array
+            items:
+              $ref: ../../components/schemas/TagObject.yaml#/TagObject
+        required:
+          - uid
+          - tid
+          - cid
+          - title
+          - slug
+      - type: object
+        description: Optional properties that may or may not be present (except for `pid`, which is always present, and is only here as a hack to pass validation)
+        properties:
+          pid:
+            type: number
+            description: A post identifier
+          anonymous:
+            type: string
+            description: A true/false value representing whether the topic is anonymous
+        required: 
+          - pid
     category:
       type: object
       properties:
@@ -170,6 +186,10 @@ PostDataObject:
           description: A topic identifier
         content:
           type: string
+        isEnglish:
+          type: boolean
+        translatedContent:
+          type: string
         timestamp:
           type: number
         votes:
@@ -182,6 +202,15 @@ PostDataObject:
           type: number
         announces:
           type: number
+        isQuestion:
+          type: number
+          description: Whether or not the parent topic is a question (0 or 1)
+        answered:
+          type: number
+          description: Whether or not the parent topic has been answered (0 or 1)
+        notAnswered:
+          type: number
+          description: Whether or not this post has been explicitly marked as not answered (0 or 1)
         bookmarks:
           type: number
         deleterUid:
@@ -383,5 +412,8 @@ PostDataObject:
         sourceContent:
           type: string
           description: The markdown equivalent of a remote post content, as received (or fetched) from the remote site.
+        anonymous:
+            type: string
+            description: A true/false value representing whether the post is anonymous
       required:
         - pid
