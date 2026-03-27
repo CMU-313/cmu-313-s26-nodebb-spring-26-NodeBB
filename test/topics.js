@@ -655,6 +655,12 @@ describe('Topic\'s', () => {
 			assert.strictEqual(pinned, 0);
 		});
 
+		it('should endorse topic', async () => {
+			await apiTopics.endorse({ uid: adminUid }, { tids: [newTopic.tid], cid: categoryObj.cid });
+			const endorsed = await topics.getTopicField(newTopic.tid, 'endorsed');
+			assert.strictEqual(endorsed, '1');
+		});
+
 		it('should move all topics', (done) => {
 			socketTopics.moveAll({ uid: adminUid }, { cid: moveCid, currentCid: categoryObj.cid }, (err) => {
 				assert.ifError(err);
@@ -983,19 +989,38 @@ describe('Topic\'s', () => {
 		});
 
 		it('should properly update topic vote count after forking', async () => {
-			const result = await topics.post({ uid: fooUid, cid: categoryObj.cid, title: 'fork vote test', content: 'main post' });
-			const reply1 = await topics.reply({ tid: result.topicData.tid, uid: fooUid, content: 'test reply 1' });
-			const reply2 = await topics.reply({ tid: result.topicData.tid, uid: fooUid, content: 'test reply 2' });
-			const reply3 = await topics.reply({ tid: result.topicData.tid, uid: fooUid, content: 'test reply 3' });
-			await posts.upvote(result.postData.pid, adminUid);
-			await posts.upvote(reply1.pid, adminUid);
-			assert.strictEqual(await db.sortedSetScore('topics:votes', result.topicData.tid), 1);
-			assert.strictEqual(await db.sortedSetScore(`cid:${categoryObj.cid}:tids:votes`, result.topicData.tid), 1);
-			const newTopic = await topics.createTopicFromPosts(adminUid, 'Fork test, vote update', [reply1.pid, reply2.pid], result.topicData.tid);
+			const oldDelays = {
+				initialPostDelay: meta.config.initialPostDelay,
+				newbiePostDelay: meta.config.newbiePostDelay,
+				newbieReputationThreshold: meta.config.newbieReputationThreshold,
+				postDelay: meta.config.postDelay,
+			};
 
-			assert.strictEqual(await db.sortedSetScore('topics:votes', newTopic.tid), 1);
-			assert.strictEqual(await db.sortedSetScore(`cid:${categoryObj.cid}:tids:votes`, newTopic.tid), 1);
-			assert.strictEqual(await topics.getTopicField(newTopic.tid, 'upvotes'), 1);
+			meta.config.initialPostDelay = 0;
+			meta.config.newbiePostDelay = 0;
+			meta.config.newbieReputationThreshold = 0;
+			meta.config.postDelay = 0;
+
+			try {
+				const result = await topics.post({ uid: fooUid, cid: categoryObj.cid, title: 'fork vote test', content: 'main post' });
+				const reply1 = await topics.reply({ tid: result.topicData.tid, uid: fooUid, content: 'test reply 1' });
+				const reply2 = await topics.reply({ tid: result.topicData.tid, uid: fooUid, content: 'test reply 2' });
+				const reply3 = await topics.reply({ tid: result.topicData.tid, uid: fooUid, content: 'test reply 3' });
+				await posts.upvote(result.postData.pid, adminUid);
+				await posts.upvote(reply1.pid, adminUid);
+				assert.strictEqual(await db.sortedSetScore('topics:votes', result.topicData.tid), 1);
+				assert.strictEqual(await db.sortedSetScore(`cid:${categoryObj.cid}:tids:votes`, result.topicData.tid), 1);
+				const newTopic = await topics.createTopicFromPosts(adminUid, 'Fork test, vote update', [reply1.pid, reply2.pid], result.topicData.tid);
+
+				assert.strictEqual(await db.sortedSetScore('topics:votes', newTopic.tid), 1);
+				assert.strictEqual(await db.sortedSetScore(`cid:${categoryObj.cid}:tids:votes`, newTopic.tid), 1);
+				assert.strictEqual(await topics.getTopicField(newTopic.tid, 'upvotes'), 1);
+			} finally {
+				meta.config.initialPostDelay = oldDelays.initialPostDelay;
+				meta.config.newbiePostDelay = oldDelays.newbiePostDelay;
+				meta.config.newbieReputationThreshold = oldDelays.newbieReputationThreshold;
+				meta.config.postDelay = oldDelays.postDelay;
+			}
 		});
 	});
 
