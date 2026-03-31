@@ -118,6 +118,7 @@ SocketUser.getUnreadCounts = async function (socket) {
 	results.unreadNewTopicCount = results.unreadCounts.new;
 	results.unreadWatchedTopicCount = results.unreadCounts.watched;
 	results.unreadUnrepliedTopicCount = results.unreadCounts.unreplied;
+	results.unreadStaffAnsweredTopicCount = results.unreadCounts['staff-answered'];
 	return results;
 };
 

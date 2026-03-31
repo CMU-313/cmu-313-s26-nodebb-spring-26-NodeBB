@@ -82,8 +82,65 @@ module.exports = function (Topics) {
 			await Topics.scheduled.pin(tid, topicData);
 		}
 
+		const isStaff = await user.isAdministrator(data.uid);
+		if (isStaff && Topics.setStaffAnswered) {
+			await Topics.setStaffAnswered(topicData.tid, topicData.cid);
+		}
+
 		plugins.hooks.fire('action:topic.save', { topic: _.clone(topicData), data: data });
 		return topicData.tid;
+	};
+
+	Topics.setStaffAnswered = async function (tid, cid) {
+		await db.setObjectField(`topic:${tid}`, 'staffAnswered', 1);
+		await db.sortedSetAdd('topics:staff_answered', 1, tid);
+		if (cid != null && cid !== undefined && cid !== '') {
+			await db.sortedSetAdd(`cid:${cid}:tids:staff_answered`, 1, tid);
+		}
+	};
+
+	Topics.unsetStaffAnswered = async function (tid, cid) {
+		await db.setObjectField(`topic:${tid}`, 'staffAnswered', 0);
+		await db.sortedSetRemove('topics:staff_answered', tid);
+		if (cid != null && cid !== undefined && cid !== '') {
+			await db.sortedSetRemove(`cid:${cid}:tids:staff_answered`, tid);
+		}
+	};
+
+	Topics.recalculateStaffAnsweredForTopic = async function (tid) {
+		if (!tid || !Topics.setStaffAnswered || !Topics.unsetStaffAnswered) {
+			return;
+		}
+		try {
+			const topicData = await Topics.getTopicFields(tid, ['mainPid', 'uid', 'cid']);
+			if (!topicData || !topicData.cid) {
+				return;
+			}
+			// getPids includes main post (not in tid:${tid}:posts) plus all replies
+			const pids = await Topics.getPids(tid);
+			if (!pids.length) {
+				await Topics.unsetStaffAnswered(tid, topicData.cid);
+				return;
+			}
+			const postsData = await posts.getPostsFields(pids, ['uid', 'deleted']);
+			const authorUids = postsData
+				.filter(p => p && parseInt(p.deleted, 10) !== 1)
+				.map(p => String(p.uid));
+			const uniqueUids = _.uniq(authorUids);
+			if (!uniqueUids.length) {
+				await Topics.unsetStaffAnswered(tid, topicData.cid);
+				return;
+			}
+			const staffFlags = await Promise.all(uniqueUids.map(uid => user.isAdministrator(uid)));
+			const hasStaff = staffFlags.some(Boolean);
+			if (hasStaff) {
+				await Topics.setStaffAnswered(tid, topicData.cid);
+			} else {
+				await Topics.unsetStaffAnswered(tid, topicData.cid);
+			}
+		} catch (err) {
+			winston.error('[topics.recalculateStaffAnsweredForTopic] ' + err.message);
+		}
 	};
 
 	Topics.post = async function (data) {
