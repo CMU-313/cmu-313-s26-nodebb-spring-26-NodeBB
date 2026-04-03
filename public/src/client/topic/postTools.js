@@ -289,6 +289,11 @@ define('forum/topic/postTools', [
 		postContainer.on('click', '[component="post/chat"]', function () {
 			openChat($(this));
 		});
+
+		// Endorse button click handler — toggles endorsed state via PUT/DELETE /api/v3/posts/:pid/endorse
+		postContainer.on('click', '[component="post/endorse"]', function () {
+			toggleEndorse($(this));
+		});
 	}
 
 	async function onReplyClicked(button, tid) {
@@ -429,6 +434,16 @@ define('forum/topic/postTools', [
 
 	function purgePost(button) {
 		postAction('purge', getData(button, 'data-pid'));
+	}
+
+	// Reads current endorsed state from the data-endorsed attribute and calls PUT (endorse) or DELETE (unendorse).
+	// The UI is updated via the 'event:post_endorsed' websocket event handled in events.js.
+	async function toggleEndorse(button) {
+		const pid = getData(button, 'data-pid');
+		const endorseBtn = button.closest('[component="post/endorse"]');
+		const isEndorsed = endorseBtn.attr('data-endorsed') === '1';
+		const method = isEndorsed ? 'del' : 'put';
+		api[method](`/posts/${encodeURIComponent(pid)}/endorse`).catch(alerts.error);
 	}
 
 	async function postAction(action, pid) {

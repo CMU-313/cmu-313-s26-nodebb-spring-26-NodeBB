@@ -7,7 +7,8 @@ const utils = require('../utils');
 const intFields = [
 	'uid', 'pid', 'tid', 'deleted', 'timestamp',
 	'upvotes', 'downvotes', 'deleterUid', 'edited',
-	'replies', 'bookmarks', 'announces',
+	'replies', 'bookmarks', 'announces', 'endorsed', // 'endorsed' (0 or 1) tracks whether a post has been endorsed by a privileged user
+	'isAnonymous', 'realUid', 'anonymousAliasId',
 ];
 
 module.exports = function (Posts) {
@@ -77,6 +78,12 @@ function modifyPost(post, fields) {
 			} catch (err) {
 				post.uploads = [];
 			}
+		}
+		// Mark post as "English" if decided by translator service or if it has no info
+		post.isEnglish = post.isEnglish == 'true' || post.isEnglish === undefined;
+		// If translatedContent is undefined, default to empty string (no translation needed for English posts)
+		if (post.translatedContent === undefined) {
+			post.translatedContent = '';
 		}
 	}
 }
