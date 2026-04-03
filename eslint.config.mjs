@@ -13,6 +13,8 @@ export default defineConfig([
 	{
 		ignores: [
 			'node_modules/',
+			'.archiver_shadow/',
+			'.archiver_shadow/**',
 			'.project',
 			'.vagrant',
 			'.DS_Store',
@@ -29,6 +31,7 @@ export default defineConfig([
 			'test/files/',
 			'*.min.js',
 			'install/docker/',
+			'.archiver_shadow/',
 		],
 	},
 	// tests
