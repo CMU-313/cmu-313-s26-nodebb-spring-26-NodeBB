@@ -72,9 +72,13 @@ package-lock.json
 *.mongodb
 link-plugins.sh
 test.sh
+retire-report.json
 
 .docker/**
 !**/.gitkeep
 dump.rdb
 .archiver_shadow/
 .snapshots/
+
+## ts-standard output
+ts_standard_output.txt

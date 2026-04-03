@@ -136,6 +136,11 @@ topicsController.get = async function getTopic(req, res, next) {
 
 	topicData.author = author;
 	topicData.crossposts = crossposts;
+
+	// get list of users who responded to this topic
+	const respondentUids = await topics.getUids(tid);
+	const respondents = await user.getUsersFields(respondentUids, ['uid', 'username', 'userslug', 'picture']);
+	topicData.respondents = respondents;
 	topicData.pagination = pagination.create(currentPage, pageCount, req.query);
 	topicData.pagination.rel.forEach((rel) => {
 		rel.href = `${url}/topic/${topicData.slug}${rel.href}`;
@@ -293,10 +298,17 @@ async function addTags(topicData, req, res, currentPage, postAtIndex) {
 	}
 
 	if (postAtIndex) {
-		res.locals.linkTags.push({
-			rel: 'author',
-			href: `${url}/user/${postAtIndex.user.userslug}`,
-		});
+		if (postAtIndex.uid == -1) {
+			res.locals.linkTags.push({
+				rel: 'author',
+				href: `${url}/user/anonymous`,
+			});
+		} else {
+			res.locals.linkTags.push({
+				rel: 'author',
+				href: `${url}/user/${postAtIndex.user.userslug}`,
+			});
+		}
 	}
 
 	if (meta.config.activitypubEnabled && postAtIndex) {

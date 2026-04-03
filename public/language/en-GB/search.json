@@ -22,6 +22,8 @@
 	"match-words": "Match words",
 	"match-all-words": "Match all words",
 	"match-any-word": "Match any word",
+	"match-contains": "Match contains",
+	"match-fuzzy": "Fuzzy match",
 	"all": "All",
 	"any": "Any",
 	"posted-by": "Posted by",
@@ -105,6 +107,10 @@
 	"show-results-as": "Show results as",
 	"show-results-as-topics": "Show results as topics",
 	"show-results-as-posts": "Show results as posts",
+	"translate-text": "Translate text",
+	"translation-loading": "Translating...",
+	"detected-language": "Detected language: %1",
+	"translation-unavailable": "Translation unavailable right now. Showing original text.",
 	"see-more-results": "See more results (%1)",
 	"search-in-category": "Search in \"%1\""
 }

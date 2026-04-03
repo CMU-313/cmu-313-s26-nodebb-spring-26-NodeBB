@@ -57,7 +57,7 @@ jobs:
         env:
           SETUP: >-
             {
-              "url": "http://127.0.0.1:4567/forum",
+              "url": "http://127.0.0.1:4567",
               "secret": "abcdef",
               "admin:username": "admin",
               "admin:email": "test@example.org",
@@ -84,6 +84,9 @@ jobs:
 
       - name: Node tests
         run: npm test
+
+      - name: Run Retire
+        run: npm run retire
 
       - name: Extract coverage info
         run: npm run coverage
